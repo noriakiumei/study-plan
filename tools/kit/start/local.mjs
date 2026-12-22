@@ -27,16 +27,16 @@ export const CI_ONLY = ["PR のタイトル・本文の用語と、開発記録�
 /** 変えたら全部の検査を動かすもの（検査は 1 つなので、なし） */
 export const EVERYTHING = /(?!)/;
 /** 検査と、AI の権限・手順を決めるファイル。変える PR は、本人がマージを明示したときだけ入れる */
-export const GATE_FILES = [/^\.github\/workflows\//, /^\.(agents|claude|codex)\//, /^\.mcp\.json$/, /^(AGENTS|CLAUDE)\.md$/, /^docs\/development\//, /^tools\//];
+export const GATE_FILES = [/^\.github\/workflows\//, /(^|\/)\.(agents|claude|codex)\//, /^\.mcp\.json$/, /(^|\/)(AGENTS|CLAUDE)\.md$/, /^docs\/development\//, /^tools\//];
 /** GitHub Actions のジョブの名前 */
 export const CHECK_NAMES = { light: "check" };
 /** 記録が要る「コード」の場所 */
 export const CODE = /^(tools|\.github\/workflows|\.claude|\.codex)\//;
 /** ほかの作業と一緒に変えると壊れやすい約束 */
 export const CONTRACTS = [
-  { key: "dev-data", name: "開発 CLI のデータの形", paths: [/^tools\/dev\/lib\/(model|github|records)\.mjs$/, /^tools\/dev\/(areas\.json|local\.mjs)$/] },
+  { key: "dev-data", name: "開発 CLI のデータの形", paths: [/^tools\/dev\/lib\/(model|github|records)\.mjs$/, /^tools\/dev\/areas\.json$/] },
   { key: "claims", name: "着手の予約の形", paths: [/^tools\/dev\/lib\/claims\.mjs$/] },
-  { key: "ci", name: "CI の合否の条件", paths: [/^\.github\/workflows\//, /^tools\/dev\/ci-plan\.mjs$/, /^docs\/development\/QUALITY\.md$/] },
+  { key: "ci", name: "CI の合否の条件", paths: [/^\.github\/workflows\//, /^tools\/dev\/(ci-plan|local)\.mjs$/, /^docs\/development\/QUALITY\.md$/] },
 ];
 /** .md でも、AI が読んで動きが変わるもの */
 export const RUNTIME_FILES = [

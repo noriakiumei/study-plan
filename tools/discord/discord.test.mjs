@@ -22,7 +22,8 @@ test("権限の計算と、ずれの検出", () => {
   assert.deepEqual(at(chan("1", "x")), { view: true, send: true, history: true, admin: false });
   assert.deepEqual(at(chan("1", "x", [deny])), { view: false, send: false, history: false, admin: false });
   assert.equal(at(chan("1", "x", [deny, { id: "b", type: 1, allow: String(1 << 10), deny: "0" }])).view, true);
-  assert.deepEqual(audit(child, [chan("11", "nemu"), chan("13", "研究", [deny])], at), []);
+  assert.deepEqual(audit(child, [chan("11", "nemu"), chan("13", "研究", [deny]), chan("20", "カテゴリ", [], 4)], at), []);
+  for (const type of [2, 5, 15]) assert.match(audit(child, [chan("11", "nemu"), chan("21", "ほか", [], type)], at).join(), /「ほか」が見えている.*「ほか」に書ける/);
   assert.match(audit(child, list, at).join(), /「勉強計画」が見えている/);
   assert.match(audit(parent, list, at).join(), /「nemu」に書ける（書けないはず）/);
   const admin = [{ id: G, permissions: "8" }];
@@ -41,12 +42,16 @@ test("長い文は行で分け、文字を失わない", () => {
   const text = Array.from({ length: 300 }, (_, i) => `行 ${i} ${"あ".repeat(20)}`).join("\n"), parts = split(text);
   assert.ok(parts.length > 1 && parts.every((p) => p.length <= 2000));
   assert.equal(parts.join("\n"), text);
+  assert.deepEqual(split(`${"a".repeat(1999)}😀b`), ["a".repeat(1999), "😀b"]);
+  assert.ok(split(`${"a".repeat(2000)}\n${" ".repeat(10)}\n${"b".repeat(2000)}`).every((p) => p.trim()));
   assert.deepEqual(split("あ".repeat(4500)).map((p) => p.length), [2000, 2000, 500]);
 });
 test("書くときは、メンションを飛ばさない。だめな文・チャンネルでは、何も送らない", async () => {
   const sent = [], api = async (m, p, b) => (m === "POST" ? (sent.push([p, b]), { id: "99" }) : list), say = () => {}, checkTerms = () => [];
   await run({ action: "post", rules: child, api, text: "@everyone 進んだ", say, checkTerms });
-  assert.deepEqual(sent, [["/channels/11/messages", { content: "@everyone 進んだ", allowed_mentions: { parse: [] } }]]);
+  const { nonce, ...body } = sent[0][1];
+  assert.match(nonce, /^[0-9a-f]{24}$/);
+  assert.deepEqual([sent[0][0], body], ["/channels/11/messages", { content: "@everyone 進んだ", allowed_mentions: { parse: [] }, enforce_nonce: true }]);
   await assert.rejects(run({ action: "post", rules: child, api, text: "x@example.com", say, checkTerms }), /送らなかった/);
   await assert.rejects(run({ action: "post", rules: child, api, channel: "勉強計画", text: "a", say, checkTerms }), /書けるチャンネルではない/);
   assert.equal(sent.length, 1);
@@ -65,4 +70,6 @@ test("混んでいるときは待ってやり直す。断られたときに、�
   const api = client("SECRET", async () => (n++ ? { ok: true, status: 200, json: async () => [1] } : { ok: false, status: 429, json: async () => ({ retry_after: 0 }) }), async () => {});
   assert.deepEqual(await api("GET", "/x"), [1]);
   await assert.rejects(client("SECRET", async () => ({ ok: false, status: 401 }))("GET", "/x"), (e) => /401/.test(e.message) && !e.message.includes("SECRET"));
+  await assert.rejects(client("SECRET", async () => { throw new Error("bad header SECRET"); })("POST", "/x", {}), (e) => /届いたかは分からない/.test(e.message) && !e.message.includes("SECRET"));
+  await assert.rejects(client("SECRET", async () => ({ ok: true, status: 200, json: async () => { throw new Error(); } }))("POST", "/x", {}), /届いたかは分からない/);
 });

@@ -44,6 +44,14 @@ test("AGENTS.md は、印の中だけを配る。中を変えると見つかる"
   assert.match(readFileSync(f, "utf8"), /（子）/);
   writeFileSync(f, readFileSync(f, "utf8").replace("## してはいけないこと", "## してよいこと"));
   assert.deepEqual(drift(d), [BLOCK]);
+  assert.throws(() => sync(d, child), /AGENTS\.md（共通）/);
+  assert.match(readFileSync(f, "utf8"), /してよいこと/);
+  // 印がなければ、ほかのファイルも書かない
+  writeFileSync(f, "# 印なし\n");
+  const links = join(d, "tools/dev/links.mjs");
+  rmSync(links);
+  assert.throws(() => sync(d, child, { force: true }), /印がない/);
+  assert.ok(!existsSync(links));
 });
 test("親が配るのをやめたファイルは、子で変えられていなければ消す", (t) => {
   const d = temp(t);

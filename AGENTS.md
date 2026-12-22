@@ -47,7 +47,7 @@ node tools/dev/dev.mjs status
 状況を聞かれた・調べてと頼まれただけなら、読んで答えるだけにする。手順は Skills（正本は `.agents/skills/`）：`lab-work`（作る・直す。着手から PR まで）、`lab-handoff`（中断・引き継ぎ・再開）、`lab-review`（重い変更のレビュー）、`lab-merge`（マージと片づけ）、`lab-discord`（Discord を読む・書く）。操作ごとに頼まれなくてよいかは [`WORKFLOW.md`](docs/development/WORKFLOW.md) の「権限」、短い頼みの受け取り方は「短い頼み」。
 
 - 道具・決まり・ひな形を変えるときは、`dev.mjs start` で作った作業場所で直し、PR にする。
-- `tools/dev/local.mjs` の `DIRECT` にあるファイル（計画やメモ）だけは、`main` で直してそのまま push してよい。ほかの変更と混ぜない。
+- `tools/dev/local.mjs` の `DIRECT` にあるファイル（計画やメモ）だけは、`main` で直し、コミットしてから `git push origin main` だけで入れてよい。ほかの変更と混ぜない。
 - 手順の重さは `dev.mjs level` が決める。軽い作業に、記録・設計・レビューを足さない。
 
 ## 進めるとき

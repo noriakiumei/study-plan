@@ -118,7 +118,8 @@ test("決まりの文書の中のコマンドは、してはいけない書き�
   for (const f of [...RULES, ".github/pull_request_template.md"]) {
     for (const line of blocks(read(f))) {
       const command = line.replace(/\s+#.*$/, "").replace(/<(このリポジトリ|持ち主\/名前)>/g, config.repo).replace(/<[^>]+>/g, "x");
-      assert.equal(judge({ command, branch: "chore/x" }), null, `${f}: ${line}`);
+      const direct = command === "git push origin main"; // DIRECT のファイルだけの push の案内
+      assert.equal(judge({ command, direct, branch: direct ? "main" : "chore/x" }), null, `${f}: ${line}`);
     }
   }
   // 書き込み先として旧リポジトリを指す書き方がない（読むだけ・書かない、の文脈だけで出てくる）
