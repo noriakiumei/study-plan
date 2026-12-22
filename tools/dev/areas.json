@@ -1,0 +1,20 @@
+{
+  "repo": "noriakiumei/study-plan",
+  "staleDays": 3,
+  "labels": [
+    { "name": "機能", "color": "6246c9", "description": "新しくできるようにすること", "branch": "feature" },
+    { "name": "不具合", "color": "b42a45", "description": "動かない・おかしいところ", "branch": "fix" },
+    { "name": "作業", "color": "5e5679", "description": "文書・道具・整理など", "branch": "chore" },
+    { "name": "調査", "color": "0f8a8a", "description": "試して確かめること", "branch": "experiment" },
+    { "name": "要相談", "color": "b66a00", "description": "本人が決めること" },
+    { "name": "用語", "color": "9a8f6a", "description": "言葉の意味を決めること" },
+    { "name": "親へ", "color": "2f6fd1", "description": "共通の道具・決まりの改善案。study-plan で直す" },
+    { "name": "優先:高", "color": "d9486a", "description": "ほかより先にやる" },
+    { "name": "優先:低", "color": "ddd4ea", "description": "手が空いたらやる" }
+  ],
+  "areas": [
+    { "key": "plan", "name": "計画", "color": "2e8a57", "docs": ["plan.md"], "paths": ["plan.md", "progress.md", "proposals.md", "reviews/", "sources/"] },
+    { "key": "calendar", "name": "カレンダー連携", "color": "1677a8", "docs": ["timetree/README.md"], "paths": ["timetree/"] },
+    { "key": "kit", "name": "管理の仕組み", "color": "5e5679", "docs": ["tools/kit/README.md"], "paths": ["tools/", "docs/", ".github/", ".agents/", ".claude/", ".codex/", "AGENTS.md", "CLAUDE.md"] }
+  ]
+}

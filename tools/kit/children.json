@@ -1,0 +1,11 @@
+{
+  "parent": "noriakiumei/study-plan",
+  "guild": "1517510636744212694",
+  "discord": { "read": "*", "write": ["勉強計画"] },
+  "children": [
+    { "repo": "noriakiumei/NEMU-Lab", "groups": ["tools"], "discord": { "read": ["nemu"], "write": ["nemu"] } },
+    { "repo": "noriakiumei/for-pixiv", "groups": ["tools", "base"], "discord": { "read": ["for-pixiv"], "write": ["for-pixiv"] } },
+    { "repo": "noriakiumei/grad-exam", "groups": ["tools", "base"], "discord": { "read": ["院試"], "write": ["院試"] } },
+    { "repo": "noriakiumei/research", "groups": ["tools", "base"], "discord": { "read": ["研究"], "write": ["研究"] } }
+  ]
+}
