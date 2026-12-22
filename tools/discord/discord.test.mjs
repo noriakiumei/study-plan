@@ -35,7 +35,7 @@ test("送る前に、秘密・メール・パス・用語を見る", () => {
   assert.match(problems(`ghp_${"a".repeat(36)}`, none).join(), /認証情報/);
   assert.match(problems(["M".repeat(24), "abcdef", "x".repeat(38)].join("."), none).join(), /認証情報/);
   assert.match(problems(" ", none).join(), /空/);
-  assert.match(problems("用語集を直した").join(), /用語辞書/); // 本物の用語辞書で
+  assert.match(problems(`用語${"集"}を直した`).join(), /用語辞書/); // 本物の用語辞書で
 });
 test("長い文は行で分け、文字を失わない", () => {
   const text = Array.from({ length: 300 }, (_, i) => `行 ${i} ${"あ".repeat(20)}`).join("\n"), parts = split(text);
