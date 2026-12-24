@@ -1,16 +1,22 @@
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BLOCK, LOCK, checkParent, drift, init, repoOf, sync } from "./kit.mjs";
+import { BLOCK, LOCK, bundle, checkParent, drift, init, repoOf, sync } from "./kit.mjs";
 
 const top = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const child = JSON.parse(readFileSync(join(top, "tools/kit/children.json"), "utf8")).children.find((c) => c.repo.endsWith("/research"));
+const children = JSON.parse(readFileSync(join(top, "tools/kit/children.json"), "utf8")).children;
+const child = children.find((c) => c.repo.endsWith("/research"));
 const temp = (t) => { const d = mkdtempSync(join(tmpdir(), "kit-")); t.after(() => rmSync(d, { recursive: true, force: true })); return d; };
 
 test("親は、配るものがそろっている", () => assert.deepEqual(checkParent(), []));
+test("共通の Skill（lab-*）は、正本も写しもすべて配る", () => {
+  const names = readdirSync(join(top, ".agents/skills")).filter((n) => n.startsWith("lab-"));
+  assert.ok(names.length);
+  for (const c of children) for (const n of names) for (const d of [".agents", ".claude"]) assert.ok(`${d}/skills/${n}/SKILL.md` in bundle(c), `${c.repo}：${n} が manifest.json の ${d} にない`);
+});
 test("配ったあとは同じ。変えると見つかり、上書きせずに止まる", (t) => {
   const d = temp(t);
   init(d, child);

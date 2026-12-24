@@ -3,8 +3,8 @@
     "tools/dev/dev.mjs", "tools/dev/hook.mjs", "tools/dev/ci-plan.mjs", "tools/dev/links.mjs", "tools/dev/lib/", "tools/dev/map/",
     "tools/glossary-check/check.py", "tools/glossary-check/glossary.py", "tools/glossary-check/issues.py", "tools/glossary-check/repo.py", "tools/glossary-check/terms.py",
     "tools/discord/", "tools/kit/kit.mjs", "docs/glossary.common.md", ".github/workflows/discord.yml", ".github/workflows/glossary-issue.yml",
-    ".agents/skills/lab-discord/", ".agents/skills/lab-handoff/", ".agents/skills/lab-merge/", ".agents/skills/lab-review/", ".agents/skills/lab-work/",
-    ".claude/skills/lab-discord/", ".claude/skills/lab-handoff/", ".claude/skills/lab-merge/", ".claude/skills/lab-review/", ".claude/skills/lab-work/",
+    ".agents/skills/lab-discord/", ".agents/skills/lab-handoff/", ".agents/skills/lab-merge/", ".agents/skills/lab-review/", ".agents/skills/lab-skill/", ".agents/skills/lab-work/",
+    ".claude/skills/lab-discord/", ".claude/skills/lab-handoff/", ".claude/skills/lab-merge/", ".claude/skills/lab-review/", ".claude/skills/lab-skill/", ".claude/skills/lab-work/",
     ".claude/agents/lab-reviewer.md", ".codex/agents/lab-reviewer.toml"
   ],
   "base": [

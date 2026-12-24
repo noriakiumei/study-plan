@@ -16,7 +16,7 @@ NEMU-Lab はアプリの仕様と結びついた決まりが多いので、道�
 1. 子で困ったこと・よくしたいことを見つけたら、そのリポジトリの Issue に `親へ` のラベルを付ける。
 2. 親で `node tools/kit/kit.mjs status` を動かすと、子の Issue と、古い写しのある子が出る。
 3. 親で直す（`lab-work` の手順）。
-4. 子のフォルダを最新にし、ブランチを切ってから `node tools/kit/kit.mjs sync <子のフォルダ>`。差分を見て PR にする。
+4. 子のフォルダを最新にし、ブランチを切ってから `node tools/kit/kit.mjs sync <子のフォルダ>`。差分を見て PR にする。`lab-*` の Skill を足したときは、`AGENTS.md` を配らない NEMU-Lab だけ、`AGENTS.md` と `docs/development/WORKFLOW.md` の Skills の並びに手で足す。
 
 子で共通のファイルを直すと、CI の `kit.mjs check` が落ちる。
 
