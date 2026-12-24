@@ -78,7 +78,7 @@ export function tool(input, top) {
   const name = String(input.tool_name ?? ""), command = String(input.tool_input?.command ?? ""), at = input.cwd ?? top;
   const edits = editedFiles(name, input.tool_input).map((path) => ({ path, main: inMain(path, { cwd: at }) }));
   const place = (dir) => resolve(at, dir.replace(/^(~|\$HOME|\$\{HOME\}|\$env:USERPROFILE|\$USERPROFILE)(?=[\\/]|$)/i, () => homedir()).replace(/^\/([a-zA-Z])\//, "$1:/"));
-  const why = judge({ tool: name, command, input: input.tool_input ?? {}, edits, direct: directPush({ command, cwd: at, top }), branch: git(["branch", "--show-current"], { cwd: top, quiet: true }) ?? "",
+  const why = judge({ tool: name, ai: aiOf(input), command, input: input.tool_input ?? {}, edits, direct: directPush({ command, cwd: at, top }), branch: git(["branch", "--show-current"], { cwd: top, quiet: true }) ?? "",
     isRef: (dir, n) => { try { return [n, `origin/${n}`].some((r) => git(["rev-parse", "--verify", "--quiet", "--end-of-options", `${r}^{commit}`], { cwd: place(dir), quiet: true })); } catch { return null; } },
     branchOf: (dir) => { try { return git(["branch", "--show-current"], { cwd: place(dir), quiet: true }) ?? ""; } catch { return ""; } } });
   const hint = DIRECT.length && /^main に直接/.test(why ?? "") ? "計画やメモ（local.mjs の DIRECT）だけなら、コミットを済ませてから「git push origin main」だけを打つ（マージのコミットがあれば rebase する）。" : "";
