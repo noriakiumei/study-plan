@@ -6,7 +6,7 @@ node tools/dev/dev.mjs status
 
 作業中・着手できる・待ちの Issue、新しい記録と再開地点が出る（フックが同じものを渡していれば、打たなくてよい）。GitHub の GraphQL が使えない場所（claude.ai のクラウドなど）では Issue の一覧と `start <番号>` が動かないので、`gh api` で Issue を読み、`start --slug` で始める。
 
-状況を聞かれた・調べてと頼まれただけなら、読んで答えるだけにする。手順は Skills（正本は `.agents/skills/`）：`lab-work`（作る・直す。着手から PR まで）、`lab-handoff`（中断・引き継ぎ・再開）、`lab-review`（重い変更のレビュー）、`lab-merge`（マージと片づけ）、`lab-discord`（Discord を読む・書く）。操作ごとに頼まれなくてよいかは [`WORKFLOW.md`](docs/development/WORKFLOW.md) の「権限」、短い頼みの受け取り方は「短い頼み」。
+状況を聞かれた・調べてと頼まれただけなら、読んで答えるだけにする。手順は Skills（正本は `.agents/skills/`）：`lab-work`（作る・直す。着手から PR まで）、`lab-handoff`（中断・引き継ぎ・再開）、`lab-review`（重い変更のレビュー）、`lab-merge`（マージと片づけ）、`lab-skill`（採用した方式を Skill に残す）、`lab-discord`（Discord を読む・書く）。操作ごとに頼まれなくてよいかは [`WORKFLOW.md`](docs/development/WORKFLOW.md) の「権限」、短い頼みの受け取り方は「短い頼み」。
 
 - 道具・決まり・ひな形を変えるときは、`dev.mjs start` で作った作業場所で直し、PR にする。
 - `tools/dev/local.mjs` の `DIRECT` にあるファイル（計画やメモ）だけは、`main` で直し、コミットしてから `git push origin main` だけで入れてよい。ほかの変更と混ぜない。
