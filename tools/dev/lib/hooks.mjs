@@ -8,7 +8,7 @@ import { DIRECT } from "../local.mjs";
 import { editedFiles, judge } from "./guard.mjs";
 import { check, collect, needsRecord, warnings } from "./records.mjs";
 import { brief, saveFacts, syncRecord } from "./resume.mjs";
-import { git, mainCheckout, stateDir } from "./sh.mjs";
+import { git, mainCheckout, readOnly, stateDir } from "./sh.mjs";
 
 export const here = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const refuse = (text) => { console.error(text); process.exitCode = 2; };
@@ -26,7 +26,7 @@ function memory(id) {
   const file = join(stateDir(), `session-${String(id).replace(/[^\w-]/g, "").slice(0, 60) || "none"}.json`);
   let data = {};
   try { data = JSON.parse(readFileSync(file, "utf8")); } catch {}
-  return { data, save: (d) => { mkdirSync(stateDir(), { recursive: true }); writeFileSync(file, JSON.stringify(d)); } };
+  return { data, save: (d) => { if (readOnly()) return; mkdirSync(stateDir(), { recursive: true }); writeFileSync(file, JSON.stringify(d)); } };
 }
 
 /** main に直接入れてよいファイル（local.mjs の DIRECT）か */
@@ -91,14 +91,14 @@ export function tool(input, top) {
 }
 
 export async function stop(input, top) {
-  if (input.stop_hook_active) return;
+  if (input.stop_hook_active || readOnly()) return; // 読むだけのセッションでは、下書きも記録も書かない
   const { data, save } = memory(input.session_id);
   // 事実は、区切りごとに保存する（途中で落ちても、ここまでの事実が残る）
   const { f } = saveFacts({ cwd: top, session: input.session_id, ai: aiOf(input) });
   const head = git(["rev-parse", "HEAD"], { cwd: top });
   // 始まりから何も変えていない（質問だけなど）・同じコミットでもう知らせた、なら黙る
   if (!data.print || data.print === print(top) || data.told === head) return;
-  const made = f.key && f.changed.some(needsRecord) ? await syncRecord({ cwd: top, session: input.session_id, ai: aiOf(input), create: true, deep: false }) : null;
+  const made = f.key && f.changed.some(needsRecord) ? await syncRecord({ cwd: top, session: input.session_id, ai: aiOf(input), create: true, deep: false, wait: 10e3 }) : null;
   const errors = check(collect({ cwd: top, worktree: true }));
   if (!errors.length) return;
   save({ ...data, told: head });

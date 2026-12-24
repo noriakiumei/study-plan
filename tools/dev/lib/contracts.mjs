@@ -41,3 +41,19 @@ export function conflicts(mine, others) {
   }
   return out;
 }
+
+/**
+ * overlap が出す文。files が null のもの（差分を取れなかった）は「比べられなかった」と名前を出し、「重なりはない」とは言わない。
+ * mine：{ files, scope }、others：[{ name, files, scope }]
+ */
+export function overlapLines(mine, others) {
+  if (mine.files && !mine.files.length && !mine.scope?.length) return ["このブランチに、main からの変更はない"];
+  const few = (l) => `${l.slice(0, 10).join("、")}${l.length > 10 ? ` ほか ${l.length - 10} 件` : ""}`;
+  const hits = conflicts(mine, others), unread = others.filter((o) => o.files === null).map((o) => o.name);
+  const out = hits.map((h) => `${h.name} と重なる：${[h.files.length ? `同じファイル ${few(h.files)}` : "", h.planned.length ? `変更予定 ${few(h.planned)}` : "", h.contracts.length ? `共通の境目 ${h.contracts.map(contractName).join("・")}` : ""].filter(Boolean).join("。")}`);
+  if (!mine.files) out.push("このブランチの変更を取れなかった（比べる元の origin/main を読めない）。比べたのは、変更予定の場所だけ");
+  if (unread.length) out.push(`比べられなかった：${few(unread)}（差分を取れない。main と分かれた場所が見つからない、など）`);
+  if (hits.length) out.push("先に入れるほうを決める。共通の境目は、その変更だけの PR を先に入れる（docs/development/WORKFLOW.md の「並行で進める」）");
+  else out.push(mine.files && !unread.length ? `重なりはない（${others.length} 本と比べた）` : "見つかった重なりはないが、比べられなかったものがあるので、重なりがないとは言えない");
+  return out;
+}

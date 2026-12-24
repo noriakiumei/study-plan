@@ -67,12 +67,12 @@ export function cleanupPlan({ worktree, main, here, isMerged, left, ignored = nu
   return { remove: true, why: "" };
 }
 
-/** base から変わったファイル。rename は前と後の両方を数える（overlap で、名前を変えたファイルとの重なりを見落とさない） */
+/** base から変わったファイル。rename は前と後の両方を数える（overlap で、名前を変えたファイルとの重なりを見落とさない）。取れなければ null（変更がないのと同じにしない） */
 export function changedWithRenames({ base = "origin/main", head, cwd } = {}) {
   const from = git(["merge-base", base, head ?? "HEAD"], { cwd, quiet: true });
-  if (!from) return [];
-  const rows = (git(["diff", "--name-status", "-M", from, ...(head ? [head] : [])], { cwd, quiet: true }) ?? "").split("\n").filter(Boolean);
-  const files = rows.flatMap((r) => r.split("\t").slice(1));
-  if (!head) files.push(...(git(["ls-files", "--others", "--exclude-standard", "--full-name", ":/"], { cwd, quiet: true }) ?? "").split("\n").filter(Boolean));
-  return [...new Set(files)];
+  if (!from) return null;
+  const lines = (args) => git(args, { cwd, quiet: true })?.split("\n").filter(Boolean) ?? null;
+  const rows = lines(["diff", "--name-status", "-M", from, ...(head ? [head] : [])]);
+  const extra = head ? [] : lines(["ls-files", "--others", "--exclude-standard", "--full-name", ":/"]);
+  return rows && extra ? [...new Set([...rows.flatMap((r) => r.split("\t").slice(1)), ...extra])] : null;
 }

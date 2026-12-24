@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RECORD, SECTIONS, addedLines, applyAuto, autoTests, belongsTo, check, issueOfBranch, needsRecord, recordName, sections, template, waivedFiles, waiver, warnings, workKey } from "../lib/records.mjs";
+import { LOCAL_PATH, RECORD, SECRET, SECTIONS, addedLines, applyAuto, autoTests, belongsTo, check, issueOfBranch, needsRecord, recordName, sections, template, waivedFiles, waiver, warnings, workKey } from "../lib/records.mjs";
 import { isPush } from "../lib/hooks.mjs";
 
 const PATH = "docs/records/2026/2026-12-17-1430-voice.md";
 const full = SECTIONS.map((s) => `## ${s}\n\nなし\n`).join("\n");
-const run = (files, o = {}) => check({ files, added: {}, texts: [""], ...o });
+const run = (files, o = {}) => check({ files, added: {}, ...o });
+const typo = (files, message = "誤字を直す\n\n開発記録：不要（コメントの誤字だけ）") => [{ sha: "a", message, files }];
 
 test("コードが変わって記録がなければ落ちる。どの領域でも同じ", () => {
   for (const f of ["tools/app/src/chat.ts", "tools/app/src-tauri/experience/src/db.rs", "tools/server/src/index.ts", "tools/dev/dev.mjs", ".github/workflows/a.yml"]) assert.equal(run([f]).length, 1, f);
@@ -33,8 +34,8 @@ test("記録のフォルダの、決まりに合わない名前を言う", () =>
   assert.deepEqual(run(["docs/records/README.md"]), []);
 });
 test("理由のある「不要」は通し、理由のないもの・ひな形のコメントは通さない", () => {
-  assert.deepEqual(run(["tools/app/src/chat.ts"], { texts: ["誤字を直す\n\n開発記録：不要（コメントの誤字だけ）"] }), []);
-  assert.equal(run(["tools/app/src/chat.ts"], { texts: ["開発記録：不要"] }).length, 1);
+  assert.deepEqual(run(["tools/app/src/chat.ts"], { commits: typo(["tools/app/src/chat.ts"]) }), []);
+  assert.equal(run(["tools/app/src/chat.ts"], { commits: typo(["tools/app/src/chat.ts"], "開発記録：不要") }).length, 1);
   assert.equal(waiver(["<!-- 開発記録：不要（理由） -->"]), null);
 });
 test("文書の絶対パスと、認証情報の形を見つける。値は出さない", () => {
@@ -42,7 +43,7 @@ test("文書の絶対パスと、認証情報の形を見つける。値は出�
   assert.equal(run([], { added: { "docs/a.md": [own] } }).length, 1);
   assert.deepEqual(run([], { added: { "docs/a.md": ["`%LOCALAPPDATA%\\NEMU`"] } }), []);
   const key = "sk-" + "a".repeat(30);
-  const errors = run([], { added: { "tools/app/src/a.ts": [`const k = "${key}"`] }, texts: ["開発記録：不要（試し）"] });
+  const errors = run([], { added: { "tools/app/src/a.ts": [`const k = "${key}"`] } });
   assert.equal(errors.length, 1);
   assert.ok(!errors[0].includes(key));
 });
@@ -104,8 +105,31 @@ test("複数のコミットで免除が混ざる：同じファイルを免除�
   // コミットしていない変更・どのコミットにも出てこない変更も、免除しない
   assert.deepEqual([...waivedFiles(commits.slice(0, 1), ["tools/app/src/b.ts"])], ["tools/app/src/a.ts"]);
   assert.equal(run(["tools/app/src/z.ts"], { commits: commits.slice(0, 1) }).length, 1);
-  // PR の本文の免除は、PR 全体に効く（前のとおり）
-  assert.deepEqual(run(["tools/app/src/a.ts", "tools/app/src/b.ts"], { commits, body: "開発記録：不要（試し）" }), []);
+});
+test("PR の本文の免除は、記録の要る変更には効かない。文書・誤字だけの PR は今までどおり通る（NEMU-Lab#62）", () => {
+  const body = "開発記録：不要（誤字だけ）";
+  // 誤字の PR に、あとからコードを足した
+  const errors = run(["docs/voice.md", "tools/app/src/a.ts"], { body, commits: [...typo(["docs/voice.md"]), { sha: "b", message: "機能を足す", files: ["tools/app/src/a.ts"] }] });
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /a\.ts.*PR の本文の免除は、記録の要る変更には効かない/);
+  assert.deepEqual(run(["docs/voice.md", "tools/app/README.md"], { body }), []);
+  // 実行に効く Markdown だけの PR も、本文の免除だけでは通らない
+  assert.equal(run(["AGENTS.md"], { body }).length, 1);
+  assert.deepEqual(run(["AGENTS.md"], { body, commits: typo(["AGENTS.md"]) }), [], "コミットの免除なら通る");
+});
+test("PR の本文の、PC ごとのパスと認証情報の形を見つける。値は出さない（NEMU-Lab#64）", () => {
+  const key = "glp" + "at-" + "a".repeat(20);
+  assert.match(run([], { body: `鍵は ${key}` })[0], /認証情報の形/);
+  assert.ok(!run([], { body: key })[0].includes(key));
+  assert.match(run([], { body: "場所は C:/Users/" + "Taro/x" })[0], /絶対パス/);
+  assert.deepEqual(run([], { body: "試し方は docs/setup.md、https://example.com/a" }), []);
+});
+test("PC ごとの場所と認証情報の形：書き方を変えても見つけ、ふつうの文は残す（NEMU-Lab#64。架空の値）", () => {
+  const s = "\\", bad = ["C:/Users/" + "Taro/x", `C:${s}Users${s}` + "Taro", `c:${s}${s}Users${s}${s}` + "taro", `D:${s}` + "work", "E:/" + "work/x", `${s}${s}` + `fileserver${s}share`, "/Users/" + "Taro/x", "/home/" + "taro/x"];
+  for (const p of bad) assert.match(`場所は ${p} です`, LOCAL_PATH, p);
+  for (const p of ["https://example.com/a", "http://x/", "`%LOCALAPPDATA%/NEMU`", `C:${s}Program Files${s}Git`, "C:/Users/<名前>/x", "docs/a.md:12", "a:b", `正規表現の ${s}w+${s}s`, `${s}${s}n`, "12:30", "std::io", "/home/runner/work"]) assert.doesNotMatch(p, LOCAL_PATH, p);
+  for (const k of ["xo" + "xb-1234567890-abcdef", "xa" + "pp-1-A0000000000-1", "gl" + "pat-" + "a".repeat(20), "gl" + "dt-" + "b".repeat(20)]) assert.match(`x ${k} y`, SECRET, k.slice(0, 6));
+  for (const k of ["xoxo", "glpat", "global-setting-of-the-application"]) assert.doesNotMatch(k, SECRET, k);
 });
 test("別の作業の記録だけでは通らない", () => {
   const other = "docs/records/2026/2026-12-17-1430-35-x.md";
