@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Conflict, claimsWith, currentSession, loadToken, owns, parseClaim, saveToken, dropOwnToken } from "../lib/claims.mjs";
+import { Conflict, claimsWith, continues, currentSession, dropToken, keepOrStop, loadToken, owns, parseClaim, saveToken, dropOwnToken } from "../lib/claims.mjs";
 import { config } from "../lib/config.mjs";
 import { load } from "../lib/github.mjs";
 import { fakeGitHub } from "./fake-github.mjs";
@@ -193,7 +193,7 @@ test("別の端末（控えのない PC）では自分の予約にならない�
   assert.equal(owns(a.read(35), loadToken(dirA, 35)).ok, true);
   assert.equal(owns(b.read(35), loadToken(dirB, 35)).ok, false);
   // 控えに入るのは番号・世代・所有者の乱数・SHA・ブランチだけ
-  assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(dirA, "nemu-claims", "issue-35.json"), "utf8"))).sort(), ["branch", "generation", "issue", "ownerId", "replaced", "session", "sha"]);
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(dirA, "nemu-claims", "issue-35.json"), "utf8"))).sort(), ["branch", "generation", "issue", "ownerId", "replaced", "sessions", "sha"]);
 });
 
 test("休止のあと：中断した本人は終えられる。続ける（resume）と世代が進む", () => {
@@ -348,7 +348,7 @@ test("同じ clone から同時に続けると、片方だけが通り、負け�
   const r = await Promise.allSettled([go(pc("b"), "s1"), go(pc("c"), "s2")]);
   assert.deepEqual(r.map((x) => x.status).sort(), ["fulfilled", "rejected"]);
   const won = r[0].status === "fulfilled" ? "s1" : "s2";
-  assert.equal(loadToken(dir, 35).session, won);
+  assert.deepEqual(loadToken(dir, 35).sessions, [won]);
   assert.equal(owns(a.read(35), loadToken(dir, 35), won).ok, true);
 });
 
@@ -370,4 +370,46 @@ test("中の番号・ブランチが ref と合わない予約は、読めない
     const c = parseClaim(JSON.stringify({ ...good, ...bad, state: "done" }), 35);
     assert.deepEqual([c.issue, c.state, c.unreadable], [35, "active", true], JSON.stringify(bad));
   }
+});
+
+test("作業中の予約でも、同じ worktree の別のセッションの resume --take は引き取りになり、前のセッションは全員止まる（NEMU-Lab#59）", async () => {
+  const { pc } = setup(), a = pc("a"), dir = mkdtempSync(join(tmpdir(), "nemu-claim-"));
+  const look = async () => ({ n: 35, reasonCodes: [], claim: a.read(35) });
+  /** dev.mjs の resume と同じ順 */
+  const resume = (session, take) => { const c = a.read(35); return a.renew(c, { mine: continues(c, loadToken(dir, 35), { take, session }), ai: session, reason: "試験", look, keep: (x) => saveToken(dir, x, session), drop: (x) => dropOwnToken(dir, x) }); };
+  const can = (session) => owns(a.read(35), loadToken(dir, 35), session).ok;
+  saveToken(dir, a.take({ ...base, ai: "claude" }), "s1");
+  assert.equal((await resume("s1", true)).generation, 1, "自分の予約に --take と書いても、世代は進まない");
+  assert.equal((await resume("s2", false)).generation, 1, "--take のない続きは、同じ予約のまま");
+  assert.deepEqual(["s1", "s2"].map(can), [true, true]);
+  assert.equal((await resume("s3", true)).generation, 2);
+  assert.deepEqual(["s1", "s2", "s3"].map(can), [false, false, true]);
+  // 終えて取り直したあとも、前のセッションは止まったまま
+  a.end(a.read(35));
+  dropToken(dir, 35);
+  assert.equal(loadToken(dir, 35), null);
+  saveToken(dir, a.take({ ...base, ai: "codex" }), "s4");
+  assert.deepEqual(["s1", "s3", "s4"].map(can), [false, false, true]);
+});
+
+test("引き取りを元に戻しても、前のセッションの印は残る（NEMU-Lab#59）", async () => {
+  const { pc } = setup(), a = pc("a"), dir = mkdtempSync(join(tmpdir(), "nemu-claim-"));
+  saveToken(dir, a.take({ ...base, ai: "claude" }), "s1");
+  saveToken(dir, a.update(a.read(35), { state: "paused", next: "続き" }), "s1");
+  let k = 0;
+  const go = (look) => a.renew(a.read(35), { ai: "codex", look, keep: (x) => saveToken(dir, x, "s2"), drop: (x) => dropOwnToken(dir, x) });
+  const ok = async () => ({ n: 35, reasonCodes: [], claim: a.read(35) });
+  await assert.rejects(go(async () => { if (k++) throw new Error("読めない"); return ok(); }), /戻した/);
+  assert.equal(loadToken(dir, 35), null);
+  await go(ok);
+  assert.deepEqual(["s1", "s2"].map((s) => owns(a.read(35), loadToken(dir, 35), s).ok), [false, true]);
+});
+
+test("控えを保存できない start は予約を終え、pause は中断のまま知らせる（NEMU-Lab#59）", async () => {
+  const { pc } = setup(), a = pc("a"), full = () => { throw new Error("ENOSPC: no space left on device"); };
+  await assert.rejects(a.begin({ ...base, ai: "claude" }, async (mine) => keepOrStop(full, mine)), /ENOSPC[\s\S]*start 35 をやり直す[\s\S]*「終了」にした/);
+  assert.equal(a.read(35).state, "done");
+  const { lost } = a.pause(a.take({ ...base, ai: "claude" }), { next: "続き" }, full);
+  assert.match(lost, /ENOSPC/);
+  assert.deepEqual([a.read(35).state, a.read(35).next], ["paused", "続き"]);
 });

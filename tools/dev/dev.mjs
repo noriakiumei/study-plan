@@ -164,7 +164,7 @@ const run = {
       const left = again ? again.holds.filter((c) => c !== "claimed") : ["closed"];
       if (left.length || again.readiness !== "ready" || again.claim?.ownerId !== mine.ownerId) throw new Stop(`#${n} は、読んだあとに状態が変わった（${again ? explain(again, { only: "block" }).join("。") : "見つからない"}）`);
       path = place(branch);
-      claims.saveToken(worktreeOf(branch).gitDir, mine);
+      claims.keepOrStop((c) => claims.saveToken(worktreeOf(branch).gitDir, c), mine);
     });
     comment(n, `着手：${ai}、ブランチ \`${branch}\``);
     say(`#${n} ${i.title} を始めた（${branch}）`);
@@ -180,8 +180,8 @@ const run = {
     if (!opt.next) throw new Stop("次にすることを --next に書く。別の AI がここから続ける");
     const left = unsaved(claim.branch);
     if (left) throw new Stop(`${left}。途中でもコミットして push してから中断する`);
-    const paused = claims.update(claim, { state: "paused", next: opt.next, reason: opt.reason ?? "" });
-    try { claims.saveToken(w.gitDir, paused); } catch (e) { say(`注意：中断は予約に書けたが、控えを保存できなかった（${e.message.slice(0, 120)}）。続けるときは、いつもどおり resume ${n} でよい`); }
+    const { lost } = claims.pause(claim, { next: opt.next, reason: opt.reason ?? "" }, (c) => claims.saveToken(w.gitDir, c));
+    if (lost) say(`注意：中断は予約に書けたが、控えを保存できなかった（${lost}）。続けるときは、いつもどおり resume ${n} でよい`);
     try { saveFacts({ cwd: w.path, state: "paused", next: opt.next, ai: claim.ai }); } catch { say("注意：記録の下書きは保存できなかった（予約の中断はできている）"); }
     comment(n, `中断：${claim.ai}、ブランチ \`${claim.branch}\`\n\n- 次にすること：${opt.next}${opt.reason ? `\n- 理由：${opt.reason}` : ""}`);
     say(`#${n} を中断にした。続けるときは resume ${n}`);
@@ -193,7 +193,7 @@ const run = {
     if (!claim) throw new Stop(`#${n} に続きはない。start ${n} で始める`);
     if (claim.state === "done") throw new Stop(`#${n} の予約は終わっている。start ${n} で始める`);
     if (claim.unreadable) throw new Stop(`#${n} の予約は中身が読めない。本人に確かめる（消さない）`);
-    const mine = claims.owns(claim, claims.loadToken(worktreeOf(claim.branch)?.gitDir, n)).ok && claim.state === "active";
+    const mine = claims.continues(claim, claims.loadToken(worktreeOf(claim.branch)?.gitDir, n), { take: !!opt.take });
     if (!mine && claim.state === "active" && !opt.take) throw new Stop(`#${n} は ${claim.ai} が作業中（最後の更新 ${claim.at}）。止まっていると確かめたときだけ --take --reason 理由 で引き取る（時間がたっただけでは引き取らない）`);
     if (!mine && claim.state === "active" && !opt.reason) throw new Stop("引き取る理由を --reason に書く");
     // 前提を確かめる → 作業場所を用意する → 読んだときの SHA から書く → もう一度確かめる。どこで止まっても、予約は読んだときの状態のまま
