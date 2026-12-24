@@ -218,3 +218,12 @@ test("予約・ブランチの一覧を読み、作業中を出す", () => {
   assert.equal(d.claims[1].lastCommit, "2026-12-01T00:00:00Z");
   assert.equal(d.at(2).canStart, true);
 });
+
+test("判定に要らない欄（ラベルなど）だけが足りない親・依存先では、子と待つ Issue を止めない（NEMU-Lab#57）", () => {
+  for (const [field, stop] of [["labels", false], ["closedByPullRequestsReferences", false], ["blockedBy", true]]) {
+    const fake = fakeGitHub({ issues: [{ number: 1, ...done }, { number: 2 }, { number: 3, parent: { number: 2, repo: config.repo } }, { number: 4, blockedBy: on(1) }] }), inner = fake.query;
+    fake.query = (q, v) => { const r = inner(q, v); for (const n of r.data?.repository?.issues?.nodes ?? []) if (n.number <= 2) n[field].totalCount += 1; return r; };
+    const d = read(fake), at = (n) => d.issues.find((i) => i.n === n);
+    assert.deepEqual([at(3).canStart, at(4).canStart], [!stop, !stop], field);
+  }
+});

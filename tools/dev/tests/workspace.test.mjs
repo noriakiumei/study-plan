@@ -77,7 +77,7 @@ test("finish の片づけは、Git が無視する作り直せないファイル
   const a = make();
   for (const f of [".env.local", "app/local.db", "logs/debug.txt", "node_modules/x/index.js"]) a.put(f);
   assert.deepEqual(precious(a.wt).sort(), [".env.local", "app/local.db", "logs/"]);
-  assert.match(a.remove(), /\.env\.local/);
+  assert.match(a.remove().why, /\.env\.local/);
   assert.ok(existsSync(join(a.wt, "app/local.db")));
   // 作り直せるものだけなら、今までどおり片づく
   const b = make();
@@ -85,11 +85,11 @@ test("finish の片づけは、Git が無視する作り直せないファイル
   assert.deepEqual(precious(b.wt), []);
   // 確かめたあとに足されたら、消さない（消す直前に確かめ直す）
   b.put(".env");
-  assert.match(b.remove(), /\.env/);
+  assert.match(b.remove().why, /\.env/);
   assert.ok(existsSync(join(b.wt, ".env")));
   const c = make();
   c.put("node_modules/x/index.js");
-  assert.equal(c.remove(), null);
+  assert.deepEqual(c.remove(), { removed: true, why: "" });
   assert.ok(!existsSync(c.wt));
 });
 

@@ -146,10 +146,10 @@ export function claimsWith(io = githubIo) {
 
   /**
    * 続ける・引き取る（resume）。中断のあいだに前提が変わっていないかを、書く前と書いたあとに確かめる。
-   * look()：今の Issue（判定を済ませたもの）を読む。prepare()：作業場所の用意。keep(予約 | null)：控えを残す・消す。
+   * look()：今の Issue（判定を済ませたもの）を読む。prepare()：作業場所の用意。keep(予約)：控えを残す。drop(予約)：その予約の控えを消す（同じ場所に、ほかの担当の控えがあれば触らない）。
    * 書く前に止まれば、予約は変わらない。書いたあとに変わっていれば、自分が書いたままの予約だけを、読んだときの状態に戻す
    */
-  async function renew(claim, { mine = false, ai, reason = "", look, prepare = () => {}, keep = () => {} }) {
+  async function renew(claim, { mine = false, ai, reason = "", look, prepare = () => {}, keep = () => {}, drop = () => {} }) {
     const n = claim.issue, before = standing(await look());
     if (before.length) throw new Stop(`#${n} は続けられない：${before.join("。")}。予約は変えていない`);
     await prepare();
@@ -165,12 +165,12 @@ export function claimsWith(io = githubIo) {
     let note;
     try {
       const now = read(n);
-      if (now?.sha !== after.sha) { keep(null); note = "予約はほかの誰かが書き換えていたので、触っていない"; }
+      if (now?.sha !== after.sha) { drop(after); note = "予約はほかの誰かが書き換えていたので、触っていない"; }
       else {
         // 世代は戻さない（前の担当の控えは、もう使えないまま）。自分の予約だったときだけ、控えを持ち続ける
         const back = write(n, after.sha, { ...after, ai: claim.ai, state: claim.state, next: claim.next, reason: claim.reason, since: claim.since, at: claim.at });
-        keep(mine ? back : null);
-        note = `予約は「${claim.state === "paused" ? "中断" : "作業中"}」（${claim.ai}）に戻した`;
+        if (mine) keep(back); else drop(after);
+        note = `予約は「${claim.state === "paused" ? "中断" : "作業中"}」（${claim.ai}）に戻した${mine ? "" : `。前の担当の控えは、もう使えない：${claim.ai} が続けるには resume ${n}${claim.state === "paused" ? "" : " --take --reason 理由"} で取り直す`}`;
       }
     } catch (e) { note = `予約を戻せなかった（${e.message.slice(0, 120)}）。status で確かめる`; }
     throw new Stop(`#${n} は、予約を書くあいだに状態が変わった：${why.join("。")}\n${note}`);
@@ -211,4 +211,6 @@ export function loadToken(gitDir, n) {
   if (!existsSync(file)) return null;
   try { return JSON.parse(readFileSync(file, "utf8")); } catch { return null; }
 }
+/** その予約を書いた控えのままのときだけ消す（同じ PC・同じ作業場所で、ほかの担当が引き取って置いた控えを消さない） */
+export const dropOwnToken = (gitDir, claim) => { const t = loadToken(gitDir, claim.issue); if (t?.ownerId === claim.ownerId && t.sha === claim.sha) dropToken(gitDir, claim.issue); };
 export const dropToken = (gitDir, n) => gitDir && rmSync(tokenFile(gitDir, n), { force: true });

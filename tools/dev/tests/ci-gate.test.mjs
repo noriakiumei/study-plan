@@ -2,12 +2,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
-import { CHECK_NAMES, linkedIssues, linkedNumbers, stateOf, verdict as judgeAll } from "../lib/ci-gate.mjs";
+import { CHECK_NAMES, advanced, linkedIssues, linkedNumbers, stateOf, verdict as judgeAll } from "../lib/ci-gate.mjs";
 import { judge } from "../lib/guard.mjs";
 import { config } from "../lib/config.mjs";
 import { load } from "../lib/github.mjs";
+import { git } from "../lib/sh.mjs";
 import { fakeGitHub } from "./fake-github.mjs";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -138,4 +139,20 @@ test("PR に結びつく Issue の前提が崩れていれば、CI が通って�
   // Issue のない PR は今までどおり。読めなければ止める
   assert.equal(verdict({ pr: pr(["docs/voice.md"]), runs: green("check"), issues: [] }).ok, true);
   assert.equal(verdict({ pr: pr(["docs/voice.md"]), runs: green("check"), issues: null }).ok, false);
+});
+
+test("古い日時のコミットを CI のあとに push しても、main が進んだと分かる（NEMU-Lab#53）", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "nemu-adv-")), g = (...a) => git(["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...a], { cwd });
+  const put = (file) => { writeFileSync(join(cwd, file), file); g("add", "-A"); g("commit", "-q", "--date=2020-01-01T00:00:00Z", "-m", file); return g("rev-parse", "HEAD"); };
+  g("init", "-q", "-b", "main");
+  const one = put("a.md"), two = put("plan.md"), row = (at, before, after) => ({ at, before, after });
+  const activity = [row("2026-12-24T10:10:00Z", one, two), row("2026-12-24T09:00:00Z", "0".repeat(40), one)];
+  assert.deepEqual(advanced({ at: "2026-12-24T10:05:00Z", activity, to: "main", cwd }), { commits: 1, files: ["plan.md"] });
+  assert.deepEqual(advanced({ at: "2026-12-24T10:11:00Z", activity, to: "main", cwd }), { commits: 0, files: [] });
+  // 巻き戻しでも、中身が違えば気づく
+  assert.deepEqual(advanced({ at: "2026-12-24T10:11:00Z", activity, to: one, cwd }), { commits: 1, files: ["plan.md"] });
+  // 記録がない・CI の時刻までさかのぼれない・その SHA が手元にないなら、分からない
+  assert.equal(advanced({ at: "2026-12-24T10:05:00Z", activity: [], to: "main", cwd }), null);
+  assert.equal(advanced({ at: "2026-12-24T08:00:00Z", activity, to: "main", cwd }), null);
+  assert.equal(advanced({ at: "2026-12-24T10:05:00Z", activity: [row("2026-12-24T09:00:00Z", one, "f".repeat(40))], to: "main", cwd }), null);
 });

@@ -41,13 +41,13 @@ export function precious(path) {
 
 /**
  * worktree を消す。調べてから消すまでに変わったかもしれないので、直前にもう一度確かめる。
- * 返すのは、消さなかった理由（消したら null）。fetch は呼ぶ側
+ * 返すのは { removed, why }（why は消さなかった理由）。fetch は呼ぶ側
  */
 export function removeWorktree({ branch, path, main, here }) {
   const plan = cleanupPlan({ worktree: worktreeOf(branch, main)?.path, main, here, isMerged: merged(branch, main), left: unsaved(branch, main), ignored: precious(path) });
-  if (!plan.remove) return plan.why;
+  if (!plan.remove) return { removed: false, why: plan.why };
   git(["worktree", "remove", path], { cwd: main }); // --force は付けない。消せないものは残す
-  return null;
+  return { removed: true, why: "" };
 }
 
 /**

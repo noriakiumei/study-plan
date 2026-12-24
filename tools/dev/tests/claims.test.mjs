@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Conflict, claimsWith, loadToken, owns, parseClaim, saveToken } from "../lib/claims.mjs";
+import { Conflict, claimsWith, loadToken, owns, parseClaim, saveToken, dropOwnToken } from "../lib/claims.mjs";
 import { config } from "../lib/config.mjs";
 import { load } from "../lib/github.mjs";
 import { fakeGitHub } from "./fake-github.mjs";
@@ -245,11 +245,11 @@ test("予約を書いた直後に前提が変わった・読めなくなった�
   for (const next of [...changes.map(([, issues]) => ({ issues })), { down: true }]) {
     const { g, pc } = setup(), a = pc("a"), state = { issues: fine }, kept = [];
     const old = a.update(a.take({ ...base, ai: "claude" }), { state: "paused", next: "続き", reason: "休む" });
-    await assert.rejects(a.renew(a.read(35), { ai: "codex", look: watching(g, state), prepare: () => Object.assign(state, next), keep: (c) => kept.push(c) }), /「中断」（claude）に戻した/);
+    await assert.rejects(a.renew(a.read(35), { ai: "codex", look: watching(g, state), prepare: () => Object.assign(state, next), keep: (c) => kept.push(c), drop: (c) => kept.push(`消す ${c.sha}`) }), /「中断」（claude）に戻した。前の担当の控えは、もう使えない：claude が続けるには resume 35 で/);
     const now = a.read(35);
     assert.deepEqual([now.state, now.ai, now.next, now.reason, now.at], ["paused", "claude", "続き", "休む", old.at]);
     assert.equal(now.generation, 2, "世代は戻さない");
-    assert.equal(kept.at(-1), null, "控えを残さない");
+    assert.equal(kept.at(-1), `消す ${kept[0].sha}`, "控えを残さない");
     noDelete(g);
   }
 });
@@ -264,6 +264,18 @@ test("自分の作業中の予約で、書いたあとに止まっても、自�
   const look = watching(g, { issues: fine });
   await assert.rejects(a.renew(a.read(35), { mine: true, ai: "claude", look: async () => { if (first) first = false; else theirs = b.takeover(b.read(35), { ai: "codex", reason: "引き取り" }); return look(); } }), /触っていない/);
   assert.equal(g.refs.get("refs/claims/issue-35"), theirs.sha);
+});
+
+test("書いたあとに、同じ作業場所でほかの担当が引き取ったら、その担当の控えを消さない（NEMU-Lab#56）", async () => {
+  const { g, pc } = setup(), a = pc("a"), b = pc("b"), gitDir = mkdtempSync(join(tmpdir(), "nemu-claims-"));
+  a.update(a.take({ ...base, ai: "claude" }), { state: "paused" });
+  let times = 0;
+  const read = watching(g, { issues: fine }), look = async () => { if (times++) saveToken(gitDir, b.takeover(b.read(35), { ai: "codex", reason: "引き取り" })); return read(); };
+  await assert.rejects(a.renew(a.read(35), { ai: "claude", look, keep: (c) => saveToken(gitDir, c), drop: (c) => dropOwnToken(gitDir, c) }), /触っていない/);
+  assert.equal(owns(b.read(35), loadToken(gitDir, 35)).ok, true, "引き取った担当は、続けて pause・finish できる");
+  // 自分の書いた控えなら消す
+  dropOwnToken(gitDir, b.read(35));
+  assert.equal(loadToken(gitDir, 35), null);
 });
 
 test("前提が変わっていなければ、自分の予約も、中断・--take の引き取りも続けられる", async () => {

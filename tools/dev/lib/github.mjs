@@ -114,7 +114,7 @@ function completeNested(client, rows, gaps) {
       } catch (e) {
         if (e.kind === "auth") throw e;
         row.partial.push(spec.key);
-        gaps.push({ what: `#${row.number} の ${spec.key}`, kind: e.kind ?? "unknown", n: row.number });
+        gaps.push({ what: `#${row.number} の ${spec.key}`, kind: e.kind ?? "unknown", n: row.number, field: spec.key });
       }
     }
     delete row.more;
@@ -195,8 +195,8 @@ function readIssues(client, { fresh, file, now, gaps }) {
     gaps.push({ what: "閉じた Issue の一覧（依存先は 1 件ずつ確かめる）", kind: e.kind ?? "unknown" });
   }
   completeNested(client, [...open, ...Object.values(closed).filter((r) => r.more)], gaps);
-  // 取り切れなかった閉じた Issue を控えに残したら、次は全部を読み直す（1 日のあいだ、足りないまま使わない）
-  const short = Object.values(closed).some((r) => r.partial?.length);
+  // 依存を取り切れなかった閉じた Issue を控えに残したら、次は全部を読み直す（1 日のあいだ、足りないまま使わない）。判定に要らない欄だけなら、読み直さない
+  const short = Object.values(closed).some((r) => r.partial?.includes("blockedBy"));
   for (const i of open) delete closed[i.number];
   if (closedOk) writeCache(file, { version: CACHE_VERSION, repo: config.repo, at: now, full: short ? 0 : saved?.full ?? now, rows: Object.fromEntries(Object.values(closed).map((r) => [r.number, cacheRow(r)])) });
   // 閉じた一覧が読めなかったら、控えの行は信じない（依存先として出てきたら 1 件ずつ読み直す）

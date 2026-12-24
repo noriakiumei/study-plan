@@ -168,7 +168,7 @@ export function build(raw, config, now = Date.now()) {
     lineage.set(i.n, r);
     return r;
   };
-  const cut = new Set(gaps.filter((g) => g.n).map((g) => g.n));
+  const cut = new Set(gaps.filter((g) => g.n && (!g.field || DEEP.includes(g.field))).map((g) => g.n));
   const partial = (t) => cut.has(t.n) || t.partial.some((f) => DEEP.includes(f));
   // 受け継ぐ前提が分からないか（親・祖先が取れない、情報が足りない）。親ごとに 1 回だけ数える
   const unsure = new Map();

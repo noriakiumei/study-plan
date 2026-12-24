@@ -10,6 +10,7 @@ import { standing } from "./claims.mjs";
 import { conflicts, contractName } from "./contracts.mjs";
 import { sameRepo } from "./model.mjs";
 import { issueOfBranch } from "./records.mjs";
+import { git } from "./sh.mjs";
 
 const { CHECK_NAMES, GATE_FILES } = local;
 /** 検査 → それを動かすワークフロー（なければ check.yml）と、検査 → ジョブの中のステップの名前（ジョブが丸ごとその検査なら書かない）。違うリポジトリは local.mjs に書く */
@@ -36,6 +37,21 @@ export function linkedIssues(numbers, data) {
     if (i.lifecycle === "completed") return { n, state: "done", why: "もう完了で閉じている" };
     return i.canMerge ? { n, state: "ok", why: "" } : { n, state: "stop", why: standing(i).join("。") || "マージできる状態ではない" };
   });
+}
+
+/**
+ * 時刻 at のあとに、ブランチ to へ入ったもの { commits, files }。分からなければ null。
+ * activity：GitHub の push・マージの記録 [{ at, before, after }]（新しい順でなくてよい）。コミットの日時は、push より前のことがあるので使わない
+ */
+export function advanced({ at, activity, to, cwd }) {
+  const time = Date.parse(at), rows = activity.map((r) => ({ ...r, time: Date.parse(r.at) })).sort((a, b) => a.time - b.time);
+  if (!rows.length || !Number.isFinite(time) || rows.some((r) => !Number.isFinite(r.time))) return null;
+  // at より前の最後の記録のあとの先頭が、CI の動いたときの先頭。記録がそこまでさかのぼれなければ分からない
+  const from = rows.filter((r) => r.time <= time).at(-1)?.after;
+  const files = from && git(["diff", "--name-only", "--no-renames", from, to, "--"], { cwd, quiet: true }), count = from && git(["rev-list", "--count", "--first-parent", `${from}..${to}`], { cwd, quiet: true });
+  if (!from || files === null || count === null) return null;
+  const list = files.split("\n").filter(Boolean);
+  return { commits: Number(count) || (list.length ? 1 : 0), files: list }; // 巻き戻しでは件数が 0 でも、中身が違う
 }
 
 /** 1 つの check run の状態を、合否の言葉にする */
