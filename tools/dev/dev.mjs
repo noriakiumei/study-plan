@@ -180,7 +180,8 @@ const run = {
     if (!opt.next) throw new Stop("次にすることを --next に書く。別の AI がここから続ける");
     const left = unsaved(claim.branch);
     if (left) throw new Stop(`${left}。途中でもコミットして push してから中断する`);
-    claims.saveToken(w.gitDir, claims.update(claim, { state: "paused", next: opt.next, reason: opt.reason ?? "" }));
+    const paused = claims.update(claim, { state: "paused", next: opt.next, reason: opt.reason ?? "" });
+    try { claims.saveToken(w.gitDir, paused); } catch (e) { say(`注意：中断は予約に書けたが、控えを保存できなかった（${e.message.slice(0, 120)}）。続けるときは、いつもどおり resume ${n} でよい`); }
     try { saveFacts({ cwd: w.path, state: "paused", next: opt.next, ai: claim.ai }); } catch { say("注意：記録の下書きは保存できなかった（予約の中断はできている）"); }
     comment(n, `中断：${claim.ai}、ブランチ \`${claim.branch}\`\n\n- 次にすること：${opt.next}${opt.reason ? `\n- 理由：${opt.reason}` : ""}`);
     say(`#${n} を中断にした。続けるときは resume ${n}`);
