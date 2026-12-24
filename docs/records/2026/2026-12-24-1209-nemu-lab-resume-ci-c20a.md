@@ -9,13 +9,13 @@
 <!-- 自動：ここから（dev.mjs record が書き直す。手で直さない） -->
 - ブランチ：`fix/resume-partial-finish-ci`
 - 基準：`fbd4488`（origin/main との分かれ目）
-- 変わった場所：docs/development（4）、tools/dev（17）（コミットしていないもの 21 件）
+- 変わった場所：docs/development（4）、docs/records（1）、tools/dev（19）
 - 変えた共通の境目：CI の合否の条件、着手の予約の形、開発 CLI のデータの形
 - 領域の仕様：tools/kit/README.md
 - 試験（`dev.mjs test` が残したもの。動かしていないものは通ったことにしない）：
-  - 選ばれたが動かしていない：軽いチェック
-- 状態：作業中（最終保存 2026-12-24 12:09 JST）
-<!-- nemu-tests: [] -->
+  - 軽いチェック：通った（`d056555`、2026-12-24 12:35 JST）
+- 状態：作業中（最終保存 2026-12-24 12:36 JST）
+<!-- nemu-tests: [{"job":"light","name":"軽いチェック","sha":"d056555d876211593866778bf403c7f5ec0ea1cb","result":"passed","dirty":false}] -->
 <!-- 自動：ここまで -->
 
 ## 目的
