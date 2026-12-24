@@ -8,14 +8,14 @@
 
 <!-- 自動：ここから（dev.mjs record が書き直す。手で直さない） -->
 - ブランチ：`fix/records-hooks-overlap`
-- 基準：`fbd4488`（origin/main との分かれ目）
-- 変わった場所：.agents/skills（1）、.claude/skills（1）、.github（1）、.github/workflows（1）、docs/development（5）、docs/records（1）、tools/dev（29）
-- 変えた共通の境目：CI の合否の条件、着手の予約の形、開発 CLI のデータの形
+- 基準：`6e9d5cb`（origin/main との分かれ目。手元の origin/main は 3 コミット先）
+- 変わった場所：.agents/skills（1）、.claude/skills（1）、.github（1）、.github/workflows（1）、docs/development（2）、docs/records（1）、tools/dev（16）
+- 変えた共通の境目：CI の合否の条件、開発 CLI のデータの形
 - 領域の仕様：tools/kit/README.md
 - 試験（`dev.mjs test` が残したもの。動かしていないものは通ったことにしない）：
-  - 選ばれたが動かしていない：軽いチェック
-- 状態：作業中（最終保存 2026-12-24 12:39 JST）
-<!-- nemu-tests: [] -->
+  - 軽いチェック：通った（`17223ab`、2026-12-24 13:04 JST）
+- 状態：作業中（最終保存 2026-12-24 13:06 JST）
+<!-- nemu-tests: [{"job":"light","name":"軽いチェック","sha":"17223abe6f2cb82502668f0cbcaf561ff5774eaa","result":"passed","dirty":false}] -->
 <!-- 自動：ここまで -->
 
 ## 目的
