@@ -1,6 +1,6 @@
 // study-plan だけの設定（local.mjs）で、判定が合っているかを見る。アプリの形の試験は NEMU-Lab にある（道具は同じファイル）
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -21,10 +21,14 @@ test("重さと検査：計画の文書は軽く、Discord・配るしくみは�
   assert.deepEqual(classify(git(["ls-files"]).split("\n").filter(Boolean)).unknown, []);
 });
 test("検査を変える PR は、CI が通っていても止める", () => {
-  const sha = "a".repeat(40), runs = [{ id: 1, name: "check", status: "completed", conclusion: "success", head_sha: sha, app: { slug: "github-actions" } }];
-  const v = (f) => verdict({ pr: { number: 1, headSha: sha, isDraft: false, files: [f] }, runs });
-  assert.equal(v("plan.md").ok, true);
-  for (const f of ["AGENTS.md", "tools/dev/local.mjs", "tools/discord/channels.json", ".github/workflows/discord.yml", "docs/development/WORKFLOW.md"]) assert.equal(v(f).ok, false, f);
+  const sha = "a".repeat(40), runs = [{ id: 1, name: "check", status: "completed", conclusion: "success", head_sha: sha, app: { slug: "github-actions" }, suite: 1 }];
+  const rest = { runs, workflows: [{ suite: 1, path: ".github/workflows/check.yml", event: "pull_request", prs: [1], createdAt: "2026-12-24T00:00:00Z" }], moved: () => ({ commits: 0, files: [] }) };
+  const ran = (conclusion) => ({ 1: [{ name: "道具のテスト（親だけ）", conclusion }] });
+  const v = (f, steps = ran("success")) => verdict({ pr: { number: 1, headSha: sha, isDraft: false, files: [f] }, steps, ...rest });
+  assert.deepEqual(v("plan.md").problems, []);
+  assert.match(v("plan.md", ran("skipped")).problems.join(), /道具のテスト（親だけ）」：飛ばされた/);
+  assert.match(readFileSync(new URL("../../../.github/workflows/check.yml", import.meta.url), "utf8"), /- name: 道具のテスト（親だけ）/);
+  for (const f of ["AGENTS.md", "tools/dev/local.mjs", "tools/discord/channels.json", ".github/workflows/discord.yml", "docs/development/WORKFLOW.md"]) { assert.equal(v(f).problems.length, 1, f); assert.match(v(f).problems[0], /検査そのものを変える PR/, f); }
 });
 test("main に直接入れてよいのは、計画の文書だけ", () => {
   for (const f of ["plan.md", "progress.md", "proposals.md", "reviews/2026-12-22.md", "sources/projects/nemu.md"]) assert.ok(isDirect(f), f);

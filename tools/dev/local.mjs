@@ -32,6 +32,8 @@ export const EVERYTHING = /(?!)/;
 export const GATE_FILES = [/^\.github\/workflows\//, /(^|\/)\.(agents|claude|codex)\//, /^\.mcp\.json$/, /(^|\/)(AGENTS|CLAUDE)\.md$/, /^docs\/development\//, /^tools\//];
 /** GitHub Actions のジョブの名前 */
 export const CHECK_NAMES = { light: "check" };
+/** ジョブの中のステップで動く検査。条件つきで飛んでも、ジョブは通ったことになるので、ステップの結論も見る */
+export const CHECK_STEPS = { light: "道具のテスト（親だけ）" };
 /** 記録が要る「コード」の場所 */
 export const CODE = /^(tools|\.github\/workflows|\.claude|\.codex)\//;
 /** ほかの作業と一緒に変えると壊れやすい約束 */
