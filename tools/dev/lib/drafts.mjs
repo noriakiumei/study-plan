@@ -7,7 +7,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import * as nodeFs from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { Stop, git, readOnly } from "./sh.mjs";
 import { LOCAL_PATH, SECRET, issueOfBranch, needsRecord, workKey } from "./records.mjs";
@@ -17,7 +17,7 @@ const MAX_FILES = 200, MAX_TESTS = 20, MAX_SESSIONS = 10;
 
 /** 秘密の形・PC ごとの絶対パス・メールアドレスを伏せる */
 export function scrub(text, max = 600) {
-  const g = (re) => new RegExp(re.source, "g");
+  const g = (re) => new RegExp(re.source, `g${re.flags.replace("g", "")}`);
   return String(text ?? "").replace(g(SECRET), "［伏せた］").replace(g(LOCAL_PATH), "［パスを伏せた］").replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "［伏せた］").slice(0, max);
 }
 export const aiName = (ai) => String(ai ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 20) || "不明";
@@ -53,42 +53,59 @@ export function createExclusive(file, text, io = nodeFs) {
 }
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code !== "ESRCH"; } };
-const LOCK_OLD = 10 * 60e3;
-/** 残されたロックか：取った処理がもう動いていない、または古すぎる（同じ番号の別の処理かもしれない）。書きかけで読めないものは、時間だけで決める */
+const LOCK_OLD = 10 * 60e3, HOST = `${process.platform}:${hostname()}`, DENIED = ["EPERM", "EACCES", "EBUSY"];
+const held = new Set(); // この処理が今持っているロック
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+/** 残されたロックか：取った処理がもう動いていない、または古すぎる（同じ番号の別の処理かもしれない）。書きかけで読めないもの・別の PC（WSL・コンテナ）のものは、時間だけで決める */
 function abandoned(file, io) {
   try {
     const age = Date.now() - io.statSync(file).mtimeMs;
-    let pid = null;
-    try { pid = JSON.parse(io.readFileSync(file, "utf8")).pid; } catch {}
-    return age > LOCK_OLD || (Number.isInteger(pid) ? !alive(pid) : age > 1e4);
+    let by = null;
+    try { by = JSON.parse(io.readFileSync(file, "utf8")); } catch {}
+    if (age > LOCK_OLD) return true;
+    if (!Number.isInteger(by?.pid)) return age > 1e4;
+    if (by.host !== HOST) return false;
+    return by.pid === process.pid ? !held.has(by.token) : !alive(by.pid); // 自分の番号でも、持っていないなら、放すのに失敗した残り
   } catch { return false; } // もう消えた
+}
+/** 残されたロックを消す。消す人を 1 人にし、その中でもう一度確かめる（新しいロックまで消さないように） */
+function reap(file, io) {
+  const guard = `${file}.reap`;
+  try { io.writeFileSync(guard, "", { flag: "wx" }); } catch (e) {
+    try { if (Date.now() - io.statSync(guard).mtimeMs > 1e4) io.rmSync(guard, { force: true }); } catch {} // 片づけの途中で落ちた残り
+    if (e.code === "EEXIST") return;
+    throw e;
+  }
+  try { if (abandoned(file, io)) io.rmSync(file, { force: true }); } finally { try { io.rmSync(guard, { force: true }); } catch {} }
 }
 /**
  * 同じ作業場所・同じ作業キーの中で、1 つずつ動かすためのロック。取れたら、放す関数を返す。
- * 途中で落ちた処理のロックは、次に取る人が片づける。wait ミリ秒待っても取れなければ止める
+ * 途中で落ちた処理のロックは、次に取る人が片づける。wait ミリ秒待っても取れなければ止める。
+ * 書けない場所（権限がない）では待たず、1 秒ほどで止める
  */
 export function lock(dir, name, { wait = 60e3, io = nodeFs } = {}) {
-  io.mkdirSync(dir, { recursive: true });
   const file = join(dir, `${name}.lock`), token = randomBytes(8).toString("hex"), until = Date.now() + wait;
-  for (;;) {
+  const refuse = (e) => Object.assign(new Stop(`手元（.git の中）に書けない（${e.code}）`), { code: e.code });
+  try { io.mkdirSync(dir, { recursive: true }); } catch (e) { throw refuse(e); }
+  for (let denied = 0; ; ) {
     let error;
     try {
-      io.writeFileSync(file, JSON.stringify({ pid: process.pid, token }), { flag: "wx" });
-      return () => { try { if (JSON.parse(io.readFileSync(file, "utf8")).token === token) io.rmSync(file, { force: true }); } catch {} };
+      io.writeFileSync(file, JSON.stringify({ pid: process.pid, host: HOST, token }), { flag: "wx" });
+      held.add(token);
+      return () => {
+        // Windows では、ほかのプログラムがつかんでいて消せないことがある。消せなくても、次に取るときに残りとして片づく
+        for (let k = 0; k < 5; k++) try { if (JSON.parse(io.readFileSync(file, "utf8")).token === token) io.rmSync(file, { force: true }); break; } catch (e) { if (e.code === "ENOENT") break; pause(20); }
+        held.delete(token);
+      };
     } catch (e) { error = e; }
-    // Windows では、消している途中の名前に EPERM・EBUSY が返る。あるなら待つ
-    if (!["EEXIST", "EPERM", "EACCES", "EBUSY"].includes(error.code)) throw error;
-    if (abandoned(file, io)) {
-      // 名前を変えられた 1 人だけが片づける（2 人が同時に消して、新しいロックまで消さないように）
-      const gone = `${file}.old-${token}`;
-      try {
-        io.renameSync(file, gone);
-        if (abandoned(gone, io)) io.rmSync(gone, { force: true });
-        else { try { io.linkSync(gone, file); } catch {} io.rmSync(gone, { force: true }); } // 入れ替わった新しいロックだったので、戻す
-      } catch {}
-    }
-    if (Date.now() > until) throw error.code === "EEXIST" ? new Stop(`同じ作業の記録を、ほかの処理が書いている（${Math.round(wait / 1000)} 秒待った）。終わってから、もう一度打つ`) : error;
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25 + Math.random() * 50);
+    // 消している途中の名前にも EPERM・EBUSY が返るので、少しだけ待つ。ロックがないのに続くなら、書けない場所
+    if (error.code !== "EEXIST" && !DENIED.includes(error.code)) throw refuse(error);
+    let stuck = error.code !== "EEXIST" && !io.existsSync(file) ? error : null;
+    if (!stuck && abandoned(file, io)) try { reap(file, io); } catch (e) { stuck = e; }
+    if (!stuck) denied = 0;
+    else if (Date.now() - (denied ||= Date.now()) > 1000) throw refuse(stuck);
+    if (Date.now() > until) throw Object.assign(new Stop(`同じ作業の記録を、ほかの処理が書いている（${Math.round(wait / 1000)} 秒待った）。終わってから、もう一度打つ`), { code: "ELOCKED" });
+    pause(25 + Math.random() * 50);
   }
 }
 
@@ -114,9 +131,9 @@ export function writeDraft(dir, draft, io = nodeFs) {
 }
 
 /** 下書きを読み、change(前の下書き) の返したものに書き換える。同時に動いても、どちらの更新も消えない。読むだけのときは書かない */
-export function patchDraft(dir, key, change) {
+export function patchDraft(dir, key, change, { wait } = {}) {
   if (readOnly()) { const { draft: prev, problem } = readDraft(dir, key); return { draft: change(prev), prev, problem }; }
-  const release = lock(dir, `${key}.draft`);
+  const release = lock(dir, `${key}.draft`, { wait });
   try {
     const { draft: prev, problem } = readDraft(dir, key), draft = change(prev);
     writeDraft(dir, draft);

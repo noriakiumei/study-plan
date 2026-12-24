@@ -60,10 +60,10 @@ export async function autoBlock(f, draft, { tree, now = new Date(), deep = true 
 }
 
 /** 事実を下書きに保存する（フックの区切り・CLI の record --save）。main では何もしない */
-export function saveFacts({ cwd = process.cwd(), now = new Date(), issue, ...change } = {}) {
+export function saveFacts({ cwd = process.cwd(), now = new Date(), issue, wait, ...change } = {}) {
   const f = facts({ cwd, issue });
   if (!f.key) return { f, draft: null };
-  return { f, ...patchDraft(draftDir(f.top), f.key, (prev) => updateDraft(prev, f, { now, ...change })) };
+  return { f, ...patchDraft(draftDir(f.top), f.key, (prev) => updateDraft(prev, f, { now, ...change }), { wait }) };
 }
 
 /**
@@ -76,10 +76,10 @@ export async function syncRecord({ cwd = process.cwd(), wait, ...o } = {}) {
   const { top, key } = facts({ cwd, issue: o.issue });
   if (!key) return syncAlone({ cwd, ...o });
   const release = lock(draftDir(top), `${key}.record`, { wait: wait ?? 120e3 });
-  try { return await syncAlone({ cwd, ...o }); } finally { release(); }
+  try { return await syncAlone({ cwd, wait, ...o }); } finally { release(); }
 }
-async function syncAlone({ cwd, slug = "", title, ai, session, issue, create = true, now = new Date(), deep = true }) {
-  const { f, draft } = saveFacts({ cwd, now, ai, session, issue });
+async function syncAlone({ cwd, wait, slug = "", title, ai, session, issue, create = true, now = new Date(), deep = true }) {
+  const { f, draft } = saveFacts({ cwd, now, ai, session, issue, wait });
   if (!f.key) return { path: null, why: "main（作業のブランチではない）では、作業キーが決まらない。start で作業のブランチを作る" };
   const { mine, earlier } = findRecords({ top: f.top, key: f.key, issue: f.issue, files: f.changed });
   const tree = treeId(f.top);
@@ -99,7 +99,7 @@ async function syncAlone({ cwd, slug = "", title, ai, session, issue, create = t
     }
     if (!created) throw new Error("記録の名前がすべて使われていた。--title と別の名前で作る");
   }
-  if (path) patchDraft(draftDir(f.top), f.key, (d) => ({ ...(d ?? draft), record: path }));
+  if (path) patchDraft(draftDir(f.top), f.key, (d) => ({ ...(d ?? draft), record: path }), { wait });
   return { path, created, earlier, key: f.key };
 }
 
@@ -150,8 +150,9 @@ export function brief({ cwd = process.cwd(), session, ai, issues = "", now = new
     }
     lines.push(`- 基準：\`${short(f.base)}\`${f.behind ? `。手元の origin/main は ${f.behind} コミット先（取り込むか確かめる）` : ""}`);
     lines.push(`- 今の差分：${f.changed.length} ファイル${f.dirty.length ? `（コミットしていない ${f.dirty.length}）` : ""}${f.changed.length ? `：${places(f.changed).slice(0, 5).join("、")}` : ""}`);
+    // 手元に書けなくても、要約は出す（フックの時間の上限より、ずっと短く待つ）
+    if (save && !readOnly()) try { patchDraft(dir, f.key, (d) => updateDraft(d, f, { now, ai, session }), { wait: 3e3 }); } catch (e) { lines.push(`- 注意：下書きを保存できなかった（${e.code ?? "理由は不明"}）`); }
     out.push(lines.join(NL));
-    if (save && !readOnly()) patchDraft(dir, f.key, (d) => updateDraft(d, f, { now, ai, session }));
     other = other.filter((r) => r.path !== rec);
     if (other.length) out.push(`## ほかの作業の新しい記録（参考。この作業の再開地点ではない）${NL}${other.map((r) => `- ${r.title}（${r.path}）`).join(NL)}`);
   } else if (other.length) {

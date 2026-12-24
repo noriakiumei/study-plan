@@ -199,6 +199,16 @@ test("元のフォルダ（main）の中だけを見分ける。作業場所・�
     assert.equal(inMain("a.ts", at), false);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+test("gh の本文のファイルに、認証情報や PC ごとの場所があれば、載せる前に止める（NEMU-Lab#64。架空の値）", () => {
+  const top = fileURLToPath(new URL("../../../", import.meta.url)), dir = mkdtempSync(join(tmpdir(), "nemu-body-"));
+  const file = (name, text) => { writeFileSync(join(dir, name), text); return join(dir, name).replace(/\\/g, "/"); };
+  const hook = (command) => spawnSync(process.execPath, ["tools/dev/hook.mjs", "tool"], { cwd: top, encoding: "utf8", input: JSON.stringify({ tool_name: "Bash", tool_input: { command } }) });
+  const key = "gl" + "pat-" + "a".repeat(20), bad = hook(`gh issue comment 1 -R noriakiumei/study-plan --body-file "${file("bad.md", `鍵は ${key}`)}"`);
+  assert.equal(bad.status, 2, bad.stderr);
+  assert.match(bad.stderr, /認証情報の形/);
+  assert.ok(!bad.stderr.includes(key));
+  assert.equal(hook(`gh issue comment 1 -R noriakiumei/study-plan --body-file "${file("ok.md", "docs/a.md を見る")}"`).status, 0);
+});
 test("フックが失敗したとき：書き込みは止め、読むだけの操作は通す", () => {
   const top = fileURLToPath(new URL("../../../", import.meta.url));
   const hook = (input) => spawnSync(process.execPath, ["tools/dev/hook.mjs", "tool"], { cwd: top, encoding: "utf8", input: JSON.stringify(input), env: { ...process.env, NEMU_HOOK_FAIL: "tool" } });

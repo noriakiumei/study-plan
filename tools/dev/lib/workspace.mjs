@@ -1,5 +1,6 @@
 // 手元の作業場所（worktree とブランチ）を調べる。finish・pause が、消してよいか・残っている変更がないかを決めるのに使う。
 // どれも cwd（そのリポジトリのどこか）で git を動かす。テストは一時的なリポジトリで試す。
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import * as local from "../local.mjs";
 import { git } from "./sh.mjs";
@@ -69,6 +70,7 @@ export function cleanupPlan({ worktree, main, here, isMerged, left, ignored = nu
 
 /** base から変わったファイル。rename は前と後の両方を数える（overlap で、名前を変えたファイルとの重なりを見落とさない）。取れなければ null（変更がないのと同じにしない） */
 export function changedWithRenames({ base = "origin/main", head, cwd } = {}) {
+  if (cwd && !existsSync(cwd)) return null; // 手で消した worktree が一覧に残っている
   const from = git(["merge-base", base, head ?? "HEAD"], { cwd, quiet: true });
   if (!from) return null;
   const lines = (args) => git(args, { cwd, quiet: true })?.split("\n").filter(Boolean) ?? null;

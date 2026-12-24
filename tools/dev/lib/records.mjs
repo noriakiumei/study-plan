@@ -17,14 +17,24 @@ const NOT_CODE = /\.(md|txt)$/;
 const DOCS = /^(docs\/|AGENTS\.md$|CLAUDE\.md$)/;
 export const SECTIONS = ["目的", "判断と理由", "問題と原因", "確かめたこと", "未検証・未解決", "次の再開地点"];
 const WAIVER = /開発記録\s*[：:]\s*不要\s*[（(]\s*([^）)\s][^）)]*)[）)]/;
-/** PC ごとの場所：Windows の利用者のフォルダ（区切りは \ と /）、C のほかのドライブ、ネットワークの場所（\\\\名前\\共有）、/home・/Users。C:\\Program Files など、どの PC でも同じ場所は数えない */
+const NAME = "[A-Za-z0-9\\u3040-\\u30ff\\u3400-\\u9fff][\\w.$\\u3040-\\u30ff\\u3400-\\u9fff-]*", END = "\\s\\x60'\"<>|（）「」、。";
+/**
+ * PC ごとの場所。Windows の利用者のフォルダ（区切りは \ と /）、C のほかのドライブ、ネットワークの場所、/home・/Users。
+ * 数えないもの：C:\\Program Files など、どの PC でも同じ場所。<名前>・…・$USER のような説明の書き方。URL の中。
+ * // で始まるネットワークの場所と、区切りが \\\\ のネットワークの場所の一部は、URL・コメント・文字列の書き方と見分けられないので見ない
+ */
 export const LOCAL_PATH = new RegExp([
-  String.raw`[A-Za-z]:[\\/]+Users[\\/]+(?!Public\b|Default\b)[^\\/\s\x60'"<%]+`,
-  String.raw`(?<![A-Za-z0-9])[ABD-Zabd-z]:[\\/]+(?![\\/])[^\s\x60'"<>|（）「」、。]+`,
-  String.raw`(?<![\\\w])\\\\(?:\\\\)?[A-Za-z0-9][\w.-]+\\{1,2}[A-Za-z0-9][^\s\x60'"<>|（）「」、。]+`,
-  String.raw`\/(?:home|Users)\/(?!runner\b|claude\b|<)[A-Za-z][\w.-]+\/`,
+  String.raw`(?<!https?:\/\/\S*)[A-Za-z]:[\\/]+Users[\\/]+(?!(?:Public|Default)\b|[<%{$*…])(?:[\w.-]+(?: [\w.-]+){1,2}(?=[\\/])|[^\\/${END}]+)`,
+  String.raw`(?<![A-Za-z0-9])[ABD-Zabd-z]:[\\/]+(?![\\/<%{$*…])(?:[^${END}]| (?=[\w. -]{1,40}[\\/]))+`,
+  String.raw`(?<![\\\w.%})>\]])(?:\\\\${NAME}\\(?!\\)|\\{4}${NAME}\\\\(?!\\))${NAME}[^${END}]*`,
+  String.raw`(?<!https?:\/\/\S*)(?<![\w.})~-])(?:\/(?:mnt\/)?[A-Za-z])?\/(?:home|Users)\/(?!(?:runner|claude)\b)[A-Za-z][\w.-]*(?=[/${END}:,;)]|$)`,
 ].join("|"));
-export const SECRET = /sk-[A-Za-z0-9_-]{20,}|sk_[a-f0-9]{40,}|AIza[\w-]{35}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|xox[abeoprs]-[A-Za-z0-9-]{10,}|xapp-\d-[A-Za-z0-9-]{10,}|gl(?:pat|dt|rt|ptt|cbt|agent|soat|ft|imt|oas)-[\w-]{20,}|discord(?:app)?\.com\/api\/webhooks\/\d+|-----BEGIN [A-Z ]*PRIVATE KEY/;
+export const SECRET = /(?<![A-Za-z0-9])(?:sk-[A-Za-z0-9_-]{20,}|sk_[a-f0-9]{40,}|xox[a-z]-[A-Za-z0-9%-]{10,}|xapp-\d-[A-Za-z0-9-]{10,}|gl(?:pat|dt|rt|ptt|cbt|agent|soat|ft|imt|oas)-[\w-]{20,})|AIza[\w-]{35}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|discord(?:app)?\.com\/api\/webhooks\/\d+|hooks\.slack\.com\/(?:services|workflows|triggers)\/\w+|-----BEGIN [A-Z ]*PRIVATE KEY/;
+/** GitHub に載せる本文（PR・Issue・コメント）にある、PC ごとの場所と認証情報の形 */
+export const bodyErrors = (body) => [
+  ...(LOCAL_PATH.test(body) ? ["PR の本文に、PC ごとの絶対パスがある。リポジトリの中の相対パスにする"] : []),
+  ...(SECRET.test(body) ? ["PR の本文に、認証情報の形をした文字がある（値は出さない）。消したうえで、その認証情報を無効にする"] : []),
+];
 export const AUTO_START = "<!-- 自動：ここから（dev.mjs record が書き直す。手で直さない） -->";
 export const AUTO_END = "<!-- 自動：ここまで -->";
 
@@ -136,8 +146,7 @@ export function addedLines(diff) {
  */
 export function check({ files, added, records = {}, commits = [], body = "", uncommitted = [], gone = [], issue = null }) {
   const errors = [];
-  if (LOCAL_PATH.test(body)) errors.push("PR の本文に、PC ごとの絶対パスがある。リポジトリの中の相対パスにする");
-  if (SECRET.test(body)) errors.push("PR の本文に、認証情報の形をした文字がある（値は出さない）。消したうえで、その認証情報を無効にする");
+  errors.push(...bodyErrors(body));
   for (const [path, lines] of Object.entries(added)) {
     for (const line of lines) {
       if (DOCS.test(path) && LOCAL_PATH.test(line)) errors.push(`${path}: PC ごとの絶対パスがある。リポジトリの中の相対パスにする：${line.trim().slice(0, 80)}`);

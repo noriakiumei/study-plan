@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, renameSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { conflicts, contractsOf, overlapLines, plannedPaths } from "../lib/contracts.mjs";
+import { conflicts, contractsOf, overlapLines, overlapTargets, plannedPaths } from "../lib/contracts.mjs";
 import { git } from "../lib/sh.mjs";
 import { changedWithRenames, cleanupPlan, merged, precious, removeWorktree, unsaved, worktreeOf } from "../lib/workspace.mjs";
 
@@ -120,6 +120,10 @@ test("差分を取れないブランチは「比べられなかった」と名�
   const lost = git(["commit-tree", git(["rev-parse", "HEAD^{tree}"], { cwd: r.wt }), "-m", "x"], { cwd: r.wt });
   assert.equal(changedWithRenames({ cwd: r.wt, head: lost }), null);
   assert.equal(changedWithRenames({ cwd: r.wt, head: "nai" }), null);
+  assert.equal(changedWithRenames({ cwd: join(r.wt, "nai") }), null, "手で消した作業場所");
+  // origin にも手元にもないブランチ（fork の PR・別の PC の作業）は、比べたことにしない
+  const targets = overlapTargets({ branch: "fix/1", prs: [{ headRefName: "fork" }, { headRefName: "fix/1" }, { headRefName: "fix/2" }], claims: [{ branch: "fix/9", issue: 9, ai: "codex", scope: ["a.ts"] }, { branch: "fix/3", issue: 3, ai: "claude" }], worktrees: [{ path: "p3", branch: "fix/3" }], local: () => ["c.ts"], remote: (b) => (b === "fix/2" ? ["b.ts"] : null) });
+  assert.deepEqual(targets.map((x) => [x.name, x.files]), [["fix/3（#3、claude）", ["c.ts"]], ["fork", null], ["fix/2", ["b.ts"]], ["fix/9（#9、codex）", null]]);
   const mine = { files: ["a.ts"], scope: [] }, say = (m, o) => overlapLines(m, o).join("\n");
   assert.match(say(mine, [{ name: "fix/2", files: ["b.ts"] }]), /重なりはない（1 本と比べた）/);
   const cut = say(mine, [{ name: "fix/2", files: ["b.ts"] }, { name: "fix/3", files: null }]);

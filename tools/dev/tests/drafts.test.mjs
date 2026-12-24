@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
@@ -276,9 +276,9 @@ test("同じ作業の記録を同時に作っても 1 つだけ。下書きの�
 test("途中で落ちた処理のロックは、次が片づける。動いている処理のロックは待ち、奪わない（NEMU-Lab#61）", async () => {
   const r = repo(), w = r.wt[0], dir = draftDir(w);
   r.put(w, "tools/app/src/a.ts", "x\n");
-  const dead = spawnSync(process.execPath, ["-e", ""]).pid;
+  const dead = spawnSync(process.execPath, ["-e", ""]).pid, host = `${process.platform}:${hostname()}`;
   fs.mkdirSync(dir, { recursive: true });
-  for (const name of ["issue-1.record", "issue-1.draft"]) writeFileSync(join(dir, `${name}.lock`), JSON.stringify({ pid: dead, token: "x" }));
+  for (const name of ["issue-1.record", "issue-1.draft"]) writeFileSync(join(dir, `${name}.lock`), JSON.stringify({ pid: dead, host, token: "x" }));
   assert.ok((await syncRecord({ cwd: w, slug: "x", now: at, deep: false })).created);
   assert.deepEqual(readdirSync(dir).filter((f) => f.includes("lock")), []);
   const release = lock(dir, "issue-1.record");
@@ -286,6 +286,29 @@ test("途中で落ちた処理のロックは、次が片づける。動いて�
   lock(dir, "issue-2.record", { wait: 100 })(); // 別の作業は待たない
   release();
   assert.equal((await syncRecord({ cwd: w, now: at, deep: false, wait: 5000 })).created, false);
+});
+
+test("手元に書けないときは、待たずに止まる。放せなかった自分のロックは、次に片づける（NEMU-Lab#61・#63）", () => {
+  const fail = (code) => () => { throw Object.assign(new Error(code), { code }); };
+  for (const code of ["EPERM", "EACCES", "EROFS"]) {
+    const t = Date.now();
+    assert.throws(() => lock(mkdtempSync(join(tmpdir(), "nemu-lk-")), "a", { io: { ...fs, writeFileSync: fail(code) } }), (e) => e.code === code && /手元（.git の中）に書けない/.test(e.message));
+    assert.ok(Date.now() - t < 20e3, "60 秒の上限まで待たない");
+  }
+  const dir = mkdtempSync(join(tmpdir(), "nemu-lk-"));
+  lock(dir, "a", { io: { ...fs, rmSync: fail("EBUSY") } })(); // 放すのに失敗した
+  assert.ok(fs.existsSync(join(dir, "a.lock")));
+  lock(dir, "a", { wait: 5e3 })();
+  assert.ok(!fs.existsSync(join(dir, "a.lock")));
+  // 別の PC（コンテナなど）が書いたロックは、番号では決めない
+  writeFileSync(join(dir, "a.lock"), JSON.stringify({ pid: spawnSync(process.execPath, ["-e", ""]).pid, host: "ほか", token: "x" }));
+  assert.throws(() => lock(dir, "a", { wait: 200 }), (e) => e.code === "ELOCKED");
+});
+
+test("始まりの要約は、下書きを保存できなくても出る（NEMU-Lab#63）", () => {
+  const r = repo(), w = r.wt[0];
+  writeFileSync(draftDir(w), "フォルダを作れない");
+  assert.match(brief({ cwd: w, now: at }), /この作業（issue-1[\s\S]*下書きを保存できなかった/);
 });
 
 test("読むだけの指定では、.git の中も作業場所も変えない（始まり・区切りのフック、CLI。NEMU-Lab#63）", () => {

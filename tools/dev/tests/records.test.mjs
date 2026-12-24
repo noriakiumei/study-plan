@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LOCAL_PATH, RECORD, SECRET, SECTIONS, addedLines, applyAuto, autoTests, belongsTo, check, issueOfBranch, needsRecord, recordName, sections, template, waivedFiles, waiver, warnings, workKey } from "../lib/records.mjs";
+import { scrub } from "../lib/drafts.mjs";
 import { isPush } from "../lib/hooks.mjs";
 
 const PATH = "docs/records/2026/2026-12-17-1430-voice.md";
@@ -125,11 +126,16 @@ test("PR の本文の、PC ごとのパスと認証情報の形を見つける�
   assert.deepEqual(run([], { body: "試し方は docs/setup.md、https://example.com/a" }), []);
 });
 test("PC ごとの場所と認証情報の形：書き方を変えても見つけ、ふつうの文は残す（NEMU-Lab#64。架空の値）", () => {
-  const s = "\\", bad = ["C:/Users/" + "Taro/x", `C:${s}Users${s}` + "Taro", `c:${s}${s}Users${s}${s}` + "taro", `D:${s}` + "work", "E:/" + "work/x", `${s}${s}` + `fileserver${s}share`, "/Users/" + "Taro/x", "/home/" + "taro/x"];
+  const s = "\\", u = "Users", bad = [`C:/${u}/Taro/x`, `C:${s}${u}${s}Taro`, `c:${s}${s}${u}${s}${s}taro`, `D:${s}work`, "E:/" + "work/x", `/${u}/Taro/x`, "/home/" + "taro/x", "/home/" + "taro", `/c/${u}/taro/x`,
+    `${s}${s}fileserver${s}share`, `${s}${s}server${s}共有${s}a`, `${s}${s}サーバー${s}share`, `${s}${s}wsl$${s}Ubuntu${s}x`, `${s}${s}nas${s}d`, `${s.repeat(4)}server${s}${s}share`];
   for (const p of bad) assert.match(`場所は ${p} です`, LOCAL_PATH, p);
-  for (const p of ["https://example.com/a", "http://x/", "`%LOCALAPPDATA%/NEMU`", `C:${s}Program Files${s}Git`, "C:/Users/<名前>/x", "docs/a.md:12", "a:b", `正規表現の ${s}w+${s}s`, `${s}${s}n`, "12:30", "std::io", "/home/runner/work"]) assert.doesNotMatch(p, LOCAL_PATH, p);
-  for (const k of ["xo" + "xb-1234567890-abcdef", "xa" + "pp-1-A0000000000-1", "gl" + "pat-" + "a".repeat(20), "gl" + "dt-" + "b".repeat(20)]) assert.match(`x ${k} y`, SECRET, k.slice(0, 6));
-  for (const k of ["xoxo", "glpat", "global-setting-of-the-application"]) assert.doesNotMatch(k, SECRET, k);
+  const fine = ["https://example.com/a", "http://x/", `https://example.com/${u}/List/`, "`%LOCALAPPDATA%/NEMU`", `C:${s}Program Files${s}Git`, `C:/${u}/<名前>/x`, `C:${s}${u}${s}…`, `C:/${u}/{name}/x`, `C:/${u}/$USER/x`, `D:${s}…`, "docs/a.md:12", "a:b", `正規表現の ${s}w+${s}s`, `${s}${s}n`, "12:30", "std::io", "/home/runner/work", "src/home/page/x",
+    `"..${s}${s}tools${s}${s}dev"`, `.${s}${s}tools${s}${s}dev`, `%LOCALAPPDATA%${s}${s}NEMU${s}${s}data`, `${s}${s}alpha${s}${s}beta`];
+  for (const p of fine) assert.doesNotMatch(p, LOCAL_PATH, p);
+  // 空白の入った名前も、後ろを残さない
+  for (const p of [`C:${s}${u}${s}Taro Yamada${s}a`, `D:${s}My Files${s}secret.txt`]) assert.doesNotMatch(scrub(`場所は ${p}`), /Yamada|Files|secret/, p);
+  for (const k of ["xo" + "xb-1234567890-abcdef", "xo" + "xc-1234567890-abcdef", "xo" + "xd-abcdefghij%2B", "hooks.slack" + ".com/services/T000/B000/x", "xa" + "pp-1-A0000000000-1", "gl" + "pat-" + "a".repeat(20), "gl" + "dt-" + "b".repeat(20)]) assert.match(`x ${k} y`, SECRET, k.slice(0, 6));
+  for (const k of ["xoxo", "glpat", "global-setting-of-the-application", "feature/12-task-management-for-students-2026"]) assert.doesNotMatch(k, SECRET, k);
 });
 test("別の作業の記録だけでは通らない", () => {
   const other = "docs/records/2026/2026-12-17-1430-35-x.md";

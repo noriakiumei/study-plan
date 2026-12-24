@@ -54,6 +54,7 @@ for (let i = 0; i < argv.length; i++) {
 }
 const say = (...t) => console.log(...t);
 if (opt["read-only"]) process.env.NEMU_READONLY = "1";
+if (process.env.NEMU_AI) process.env.NEMU_AI = process.env.NEMU_AI.trim().toLowerCase();
 const READS = /^(status|check|map|brief|level|trace|usage|help)$/;
 // 自由に書ける文は、予約と Issue のコメントとして GitHub に書く。認証情報・メールアドレス・PC のパスの形は、書く前に伏せる
 for (const k of ["next", "reason", "title"]) if (typeof opt[k] === "string") {
@@ -245,22 +246,15 @@ const run = {
 
   async overlap() {
     git(["fetch", "--quiet", "origin"]);
-    const { overlapLines } = await import("./lib/contracts.mjs");
+    const { overlapLines, overlapTargets } = await import("./lib/contracts.mjs");
     const me = shown(root()), branch = git(["branch", "--show-current"]), mine = changedWithRenames();
-    const { prs, claims } = await loadIssues();
-    const myClaim = Object.values(claims).find((c) => c.branch === branch);
-    const others = new Map();
-    for (const w of worktrees()) if (shown(w.path) !== me && w.branch !== "main") others.set(w.branch ?? w.path, { name: w.branch ?? w.path, files: changedWithRenames({ cwd: w.path }) });
-    for (const b of new Set([...prs.map((p) => p.headRefName), ...Object.values(claims).map((c) => c.branch)])) {
-      if (b === branch || others.has(b) || !git(["rev-parse", "--verify", `refs/remotes/origin/${b}`], { quiet: true })) continue;
-      others.set(b, { name: b, files: changedWithRenames({ head: `origin/${b}` }) });
-    }
-    // まだ差分のない作業も、予約の変更予定の場所で比べる
-    for (const c of Object.values(claims)) if (c.branch !== branch) {
-      const o = others.get(c.branch) ?? { name: c.branch, files: [] };
-      others.set(c.branch, { ...o, name: `${c.branch}（#${c.issue}、${c.ai}）`, scope: c.scope ?? [] });
-    }
-    for (const l of overlapLines({ files: mine, scope: myClaim?.scope ?? [] }, [...others.values()])) say(l);
+    const { prs, claims } = await loadIssues(), all = Object.values(claims);
+    const others = overlapTargets({
+      branch, prs, claims: all, worktrees: worktrees().filter((w) => shown(w.path) !== me && w.branch !== "main"),
+      local: (path) => changedWithRenames({ cwd: path }),
+      remote: (b) => (git(["rev-parse", "--verify", `refs/remotes/origin/${b}`], { quiet: true }) ? changedWithRenames({ head: `origin/${b}` }) : null),
+    });
+    for (const l of overlapLines({ files: mine, scope: all.find((c) => c.branch === branch)?.scope ?? [] }, others)) say(l);
   },
 
   async record() {
@@ -270,7 +264,7 @@ const run = {
       for (const w of records.warnings(input)) say(process.env.GITHUB_ACTIONS ? `::warning::${w}` : `！ ${w}`);
       for (const e of errors) say(process.env.GITHUB_ACTIONS ? `::error::${e}` : `✗ ${e}`);
       if (errors.length) process.exitCode = 1;
-      else say(why ? `開発記録のチェック：記録は不要とされている（${why}）` : "開発記録のチェック：問題なし");
+      else say(`開発記録のチェック：問題なし${why ? `（コミットに免除がある：${why}）` : ""}`);
       return;
     }
     const ai = opt.ai ?? process.env.NEMU_AI ?? "";
