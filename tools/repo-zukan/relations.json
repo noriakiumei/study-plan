@@ -38,7 +38,7 @@
   },
   "study-plan": {
     "nodes": {
-      "timetree": { "name": "TimeTree" }, "gcal": { "name": "Google カレンダー" }, "discord": { "name": "Discord" }, "children": { "name": "子の 4 つのリポジトリ" }
+      "timetree": { "name": "TimeTree" }, "gcal": { "name": "Google カレンダー" }, "discord": { "name": "Discord" }, "children": { "name": "子のリポジトリ" }
     },
     "grid": [["timetree", "calendar", "plan", "gcal"], [null, "kit", "children", "discord"]],
     "edges": [
@@ -90,7 +90,7 @@
     "nodes": { "for-pixiv": { "name": "for-pixiv" }, "grad-exam": { "name": "grad-exam" }, "study-plan": { "name": "study-plan" } },
     "grid": [["papers", "themes", "for-pixiv"], [null, "labs", "grad-exam"], [null, "study-plan", "kit"]],
     "edges": [
-      { "from": "papers", "to": "themes", "kind": "work", "label": "裏づけ", "proof": ["research", "themes/mental-imagery-for-teaching.md", "papers/"] },
+      { "from": "papers", "to": "themes", "kind": "work", "label": "裏づけ", "proof": ["research", "themes/README.md", "papers/"] },
       { "from": "themes", "to": "labs", "kind": "work", "label": "合う研究室", "proof": ["research", "themes/README.md", "labs/"] },
       { "from": "themes", "to": "for-pixiv", "kind": "work", "label": "志望理由", "proof": ["study-plan", "proposals.md", "志望理由の材料"] },
       { "from": "labs", "to": "grad-exam", "kind": "work", "label": "試験科目", "proof": ["study-plan", "plan.md", "志望先の試験科目に合わせて"] },

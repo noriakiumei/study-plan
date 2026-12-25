@@ -6,8 +6,9 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gh, git } from "../dev/lib/sh.mjs";
+import { block, channels } from "../kit/kit.mjs";
 
-const DAY = 864e5, DAYS = 30, LEAF_MAX = 12;
+const DAY = 864e5, DAYS = 30, LEAF_MAX = 12, CHANNELS = "tools/discord/channels.json";
 const here = (f) => fileURLToPath(new URL(f, import.meta.url));
 const json = (f) => JSON.parse(readFileSync(here(f), "utf8"));
 
@@ -67,11 +68,12 @@ export function build({ key, repo, areas, files, commits, shared, now }) {
 }
 
 function openRepo(repo, dir) {
-  if (existsSync(join(dir, "HEAD"))) git(["-C", dir, "fetch", "--quiet", "--prune", "origin", "+refs/heads/main:refs/heads/main"]);
+  // --git-dir で名指しする。-C だと、写しが壊れているときに上のフォルダの .git を見つけてしまう
+  if (existsSync(join(dir, "HEAD"))) git([`--git-dir=${dir}`, "fetch", "--quiet", "--prune", "origin", "+refs/heads/main:refs/heads/main"]);
   else git(["clone", "--quiet", "--bare", "--filter=blob:none", "--single-branch", "--branch", "main", `https://github.com/${repo}`, dir]);
-  const at = (args, opt) => git(["-C", dir, ...args], opt);
+  const at = (args, opt) => git([`--git-dir=${dir}`, ...args], opt);
   const tree = new Map(at(["ls-tree", "-r", "main"]).split("\n").filter(Boolean).map((l) => { const [meta, path] = l.split("\t"); return [path, meta.split(" ")[2]]; }));
-  return { tree, head: at(["rev-parse", "--short", "main"]), show: (f) => (tree.has(f) ? at(["show", `main:${f}`], { quiet: true }) : null), log: () => parseLog(at(["log", "main", "--no-merges", "--format=%x01%cI%x02%s", "--name-only", "--no-renames"])) };
+  return { tree, head: at(["rev-parse", "--short", "main"]), show: (f) => (tree.has(f) ? at(["show", `main:${f}`]) : null), log: () => parseLog(at(["log", "main", "--no-merges", "--format=%x01%cI%x02%s", "--name-only", "--no-renames"])) };
 }
 
 const pages = (path) => { const out = []; for (let page = 1; ; page++) { const got = JSON.parse(gh(["api", `${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${page}`])); out.push(...got); if (got.length < 100) return out; } };
@@ -82,28 +84,54 @@ export const checkEdges = (relations, show) => Object.fromEntries(Object.entries
   ...r, edges: r.edges.map((e) => { const [repo, path, words] = e.proof, text = show(repo, path); return { ...e, ok: text !== null && text !== undefined && text.includes(words) }; }),
 }]));
 
+/** 子にある写しのうち、親の今の中身と違うもの（まだない・親が配るのをやめたのに残っているものも）。files は { ファイル: 中身の目印 } */
+export function behindOf({ expect, parent, child, lock, blocks }) {
+  const out = expect.filter((f) => child.get(f) !== parent.get(f));
+  out.push(...Object.keys(lock).filter((f) => !f.includes("（") && !expect.includes(f) && f !== CHANNELS && child.has(f)));
+  return [...out, ...blocks.filter(([, a, b]) => a !== b).map(([name]) => name)];
+}
+
+/** relations.json と、いまの領域の食い違い。黙って消えたり、線のない箱が出たりするのを知らせる */
+export function gapsOf(relations, repos) {
+  const out = [];
+  for (const r of repos) {
+    const rel = relations[r.key], where = `${r.key} の図`;
+    if (!r.known) out.push({ what: "領域の設定（areas.json）がまだない", where: r.key });
+    if (!rel || !relations.all.wide[r.key] || !relations.all.narrow[r.key]) out.push({ what: "relations.json にまだ書いていない", where: r.key });
+    if (!rel) continue;
+    const areas = r.areas.filter((a) => a.key !== "other").map((a) => a.key), grid = rel.grid.flat().filter(Boolean), known = [...areas, ...Object.keys(rel.nodes)];
+    for (const k of new Set([...grid, ...rel.edges.flatMap((e) => [e.from, e.to])])) if (!known.includes(k)) out.push({ what: `なくなった領域「${k}」が残っている`, where });
+    for (const a of r.areas) if (areas.includes(a.key) && !grid.includes(a.key)) out.push({ what: `新しい領域「${a.name}」に線がない`, where });
+  }
+  return out;
+}
+
 export function collect({ cache, now = Date.now(), say = () => {} }) {
   mkdirSync(cache, { recursive: true });
-  const conf = json("../kit/children.json"), manifest = json("../kit/manifest.json"), relations = json("relations.json");
+  const relations = json("relations.json"), home = json("../kit/children.json").parent, parent = openRepo(home, join(cache, `${home.split("/")[1]}.git`));
+  // 子の一覧と配るものは、手元ではなく親の main から読む
+  const conf = JSON.parse(parent.show("tools/kit/children.json")), manifest = JSON.parse(parent.show("tools/kit/manifest.json"));
   const list = [{ repo: conf.parent, groups: ["tools", "base"] }, ...conf.children], open = new Map();
-  for (const c of list) { say(`${c.repo} を読んでいる`); open.set(c.repo.split("/")[1], openRepo(c.repo, join(cache, `${c.repo.split("/")[1]}.git`))); }
-  const parent = open.get(conf.parent.split("/")[1]);
+  for (const c of list) { say(`${c.repo} を読んでいる`); open.set(c.repo.split("/")[1], c.repo === home ? parent : openRepo(c.repo, join(cache, `${c.repo.split("/")[1]}.git`))); }
   const given = (groups) => [...parent.tree.keys()].filter((f) => !f.endsWith(".test.mjs") && groups.some((g) => manifest[g].some((p) => (p.endsWith("/") ? f.startsWith(p) : f === p))));
   // 子の受け持ちは、親の README の表（| [名前](URL) | 受け持つこと |）から
   const readme = parent.show("README.md") ?? "", roles = new Map([...readme.matchAll(/^\| \[([\w.-]+)\]\([^)]+\) \| (.+?) \|$/gm)].map((m) => [m[1], m[2]]));
   const repos = list.map((c) => {
     const key = c.repo.split("/")[1], r = open.get(key), isParent = c.repo === conf.parent;
     const expect = given(c.groups), shared = new Set(expect.filter((f) => r.tree.has(f)));
-    // channels.json は子ごとに中身が違うので、比べない
-    const behind = isParent ? [] : expect.filter((f) => f !== "tools/discord/channels.json" && r.tree.get(f) !== parent.tree.get(f));
+    // channels.json と AGENTS.md の「共通」の中は、子ごとに作るので、中身で比べる
+    const behind = isParent ? [] : behindOf({
+      expect: expect.filter((f) => f !== CHANNELS), parent: parent.tree, child: r.tree, lock: JSON.parse(r.show("tools/kit/kit.lock.json") ?? "{}").files ?? {},
+      blocks: [[CHANNELS, r.show(CHANNELS), channels(conf.guild, c.discord).trimEnd()], ...(c.groups.includes("base") ? [["AGENTS.md（共通）", block(`${r.show("AGENTS.md")}\n`)?.text.trimEnd(), parent.show("tools/kit/AGENTS.common.md")]] : [])],
+    }), areas = r.show("tools/dev/areas.json");
     const about = isParent ? readme.split("\n").slice(1).find((l) => /^[^#\s<|!-]/.test(l)) ?? "" : roles.get(key) ?? "";
     const meta = JSON.parse(gh(["api", `repos/${c.repo}`])), issues = pages(`repos/${c.repo}/issues?state=open`), closed = JSON.parse(gh(["api", `repos/${c.repo}/pulls?state=closed&sort=updated&direction=desc&per_page=30`]));
     return {
-      ...build({ key, repo: c.repo, areas: JSON.parse(r.show("tools/dev/areas.json")).areas, files: [...r.tree.keys()], commits: r.log(), shared, now }),
-      parent: isParent, about, head: r.head, visibility: meta.visibility, url: meta.html_url, shared: shared.size, behind: behind.length,
+      ...build({ key, repo: c.repo, areas: areas ? JSON.parse(areas).areas : [], files: [...r.tree.keys()], commits: r.log(), shared, now }),
+      parent: isParent, known: !!areas, about, head: r.head, visibility: meta.visibility, url: meta.html_url, shared: shared.size, behind: behind.length,
       issues: issues.filter((x) => !x.pull_request).map((x) => ({ ...slim(x), labels: x.labels.map((l) => l.name) })), pulls: issues.filter((x) => x.pull_request).map(slim),
       merged: closed.filter((x) => x.merged_at).map(slim).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 5),
     };
   });
-  return { builtAt: new Date(now).toISOString(), kinds: relations.kinds, repos, relations: checkEdges(relations, (repo, path) => open.get(repo)?.show(path)) };
+  return { builtAt: new Date(now).toISOString(), kinds: relations.kinds, repos, gaps: gapsOf(relations, repos), relations: checkEdges(relations, (repo, path) => open.get(repo)?.show(path)) };
 }

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { areaOf, build, checkEdges, kindOf, leavesOf, parseLog } from "../../repo-zukan/collect.mjs";
+import { areaOf, behindOf, build, checkEdges, gapsOf, kindOf, leavesOf, parseLog } from "../../repo-zukan/collect.mjs";
 import { handler } from "../../repo-zukan/serve.mjs";
 
 const relations = JSON.parse(readFileSync(new URL("../../repo-zukan/relations.json", import.meta.url), "utf8"));
@@ -44,11 +44,23 @@ test("根拠の文がなくなった線を見つける", () => {
 test("relations.json：リポジトリの置き場所と、線の種類・両はしがそろっている", () => {
   const repos = [conf.parent, ...conf.children.map((c) => c.repo)].map((r) => r.split("/")[1]);
   for (const r of repos) assert.ok(relations.all.wide[r] && relations.all.narrow[r] && relations[r], `${r} を relations.json に足す`);
+  for (const c of conf.children) assert.ok(relations.all.edges.some((e) => e.kind === "kit" && e.to === c.repo.split("/")[1]), `${c.repo} に「配る」の線がない`);
   for (const [scope, r] of Object.entries(relations)) {
     if (scope === "kinds") continue;
     const known = scope === "all" ? [...repos, ...Object.keys(r.nodes)] : r.grid.flat();
     for (const e of r.edges) { assert.ok(relations.kinds[e.kind], `${scope}：${e.kind}`); for (const k of [e.from, e.to]) assert.ok(known.includes(k), `${scope}：${k} の置き場所がない`); assert.equal(e.proof.length, 3); }
   }
+});
+
+test("写しの古さ：違う・まだない・やめたのに残る・作って配るものを数える", () => {
+  const parent = new Map([["a", 1], ["b", 1], ["c", 1]]), child = new Map([["a", 1], ["b", 0], ["old", 1]]);
+  assert.deepEqual(behindOf({ expect: ["a", "b", "c"], parent, child, lock: { a: "", old: "", "AGENTS.md（共通）": "" }, blocks: [["x", "1", "2"], ["y", "1", "1"]] }), ["b", "c", "old", "x"]);
+});
+
+test("領域が変わった・設定のない子を、食い違いとして出す", () => {
+  const one = { nodes: { out: {} }, grid: [["gone", "out"]], edges: [{ from: "gone", to: "out" }] }, rel = { all: { wide: { a: [0, 0] }, narrow: { a: [0, 0] } }, a: one };
+  assert.deepEqual(gapsOf(rel, [{ key: "a", known: true, areas: [{ key: "new", name: "新しい" }, { key: "other", name: "ほか" }] }]).map((g) => g.what), ["なくなった領域「gone」が残っている", "新しい領域「新しい」に線がない"]);
+  assert.equal(gapsOf(rel, [{ key: "b", known: false, areas: [] }]).length, 2);
 });
 
 test("この PC に出すページは、図とデータだけを返す", async () => {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>リポジトリ図鑑</title>
-<meta name="claude:search" content="親と子の 5 つの GitHub リポジトリを 1 枚の図で見る図鑑。つながり・入れ子・面積・枝・時間の 5 つの形に切り替え、色と大きさの意味も変えられる。リポジトリを選ぶと、中の領域としくみの図になる。昼と夜の空の色の、動く構成図。">
+<meta name="claude:search" content="親と子の GitHub リポジトリを 1 枚の図で見る図鑑。つながり・入れ子・面積・枝・時間の 5 つの形に切り替え、色と大きさの意味も変えられる。リポジトリを選ぶと、中の領域としくみの図になる。昼と夜の空の色の、動く構成図。">
 <!--
   リポジトリ図鑑：親（study-plan）と子のリポジトリの関係と中身を、1 つの図で見る。
   同じ粒（リポジトリ ⊃ 領域 ⊃ フォルダ）を、形・色・大きさ・範囲の 4 つで切り替える。
@@ -155,7 +155,7 @@ const ball = (x, y, r, label, more) => box(x, y, r * 2, r * 2, r, label, more);
 const tops = () => (st.scope === "all" ? data.repos.map((r) => nodes.get(r.key)) : nodes.get(st.scope).kids);
 
 function graphAll() {
-  const out = {}, thin = W < 640, rel = data.relations.all, pos = thin ? rel.narrow : rel.wide, repos = tops(), top = Math.max(...repos.map((n) => amount(n) ** 0.3));
+  const out = {}, thin = W < 640, rel = data.relations.all, pos = thin ? rel.narrow : rel.wide, repos = tops(), top = Math.max(...repos.map((n) => amount(n) ** 0.3)) || 1;
   H = thin ? 700 : Math.max(580, Math.min(760, innerHeight - 236));
   const big = Math.min(W * (thin ? 0.15 : 0.125), H * 0.145);
   repos.forEach((n, i) => {
@@ -383,7 +383,7 @@ function key() {
 
 /* ---------- 右の説明 ---------- */
 function choose(n) {
-  if (n.type === "ext" && n.to) { st.scope = n.to; st.sel = null; return refresh(); }
+  if (n.type === "ext" && n.to) { st.scope = n.to; st.sel = st.only = null; return refresh(); }
   st.sel = st.sel === n.id ? null : n.id; panel(); mark();
 }
 const items = (title, list, max = 5) => (list.length ? [el("h3", {}, title), el("ul", {}, list.slice(0, max).map((x) => el("li", {}, x)), list.length > max && el("li", {}, el("small", {}, `ほか ${list.length - max} 件`)))] : []);
@@ -403,7 +403,7 @@ function panel() {
   else if (!n) {
     const late = data.repos.filter((r) => r.behind), bad = Object.values(data.relations).flatMap((r) => r.edges).filter((e) => !e.ok).length;
     body = [el("h2", {}, "いまの全体"), stats(["リポジトリ", data.repos.length], ["PR", sum(data.repos, (r) => r.pulls.length)], ["Issue", sum(data.repos, (r) => r.issues.length)]),
-      ...items("気をつけるところ", [...late.map((r) => [`${r.key} の写しが古い`, el("small", {}, `${r.behind} 個のファイルが、親の最新と違う`)]), bad ? [`根拠が見つからない線が ${bad} 本`, el("small", {}, "relations.json を直す")] : null].filter(Boolean), 9),
+      ...items("気をつけるところ", [...late.map((r) => [`${r.key} の写しが古い`, el("small", {}, `${r.behind} 個のファイルが、親の最新と違う`)]), bad ? [`根拠が見つからない線が ${bad} 本`, el("small", {}, "relations.json を直す")] : null, ...data.gaps.map((g) => [g.what, el("small", {}, g.where)])].filter(Boolean), 9),
       ...items("進行中の PR", data.repos.flatMap((r) => r.pulls.map((p) => ({ ...p, r: r.key }))).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map((p) => [link(p.url, p.title), el("small", {}, `${p.r}・${md(p.at)}`)]), 6),
       ...items("最近入った変更", data.repos.flatMap((r) => r.merged.map((p) => ({ ...p, r: r.key }))).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map((p) => [link(p.url, p.title), el("small", {}, `${p.r}・${md(p.at)}`)]), 5)];
   } else if (n.type === "repo") body = [...repoPanel(n.raw), ...items("つながり", edgeItems((e) => [e.from, e.to].includes(n.id)), 12)];
@@ -431,7 +431,7 @@ async function start() {
   await Promise.race([document.fonts?.load('700 14px "LINE Seed JP"', "図鑑").catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
   refresh(false);
   let w = $("wide").clientWidth; const size = new ResizeObserver(() => { const v = $("wide").clientWidth; if (v !== w) { w = v; draw(false); } }); size.observe($("wide"));
-  addEventListener("hashchange", () => { if (location.hash.slice(1) !== slug()) { route(); st.sel = null; refresh(); } });
+  addEventListener("hashchange", () => { if (location.hash.slice(1) !== slug()) { route(); st.sel = st.only = null; refresh(); } });
 }
 start();
 }
