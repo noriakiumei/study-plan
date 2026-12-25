@@ -22,16 +22,16 @@
 | 創作支援の試作 | 応募書類に書いた 2 つのアイデア（現在地の地図、いつでも相談できる相手）を、小さい版で作ったもの。 | タコ山田（`noriakiumei`）、2026年12月25日 17:50 JST、[Claude のプロジェクトのスレッド](https://claude.ai/code/project/chan_011rxpLKgPJt5N2Ex76UL1ix?thread=cmsg_011rxpLKgPJt5N2Ex76UL1ix1EdPenwmckFq1PEcgD7E8C)。AI が出した意味の案に「指摘直したら定義していいよ」。 |
 | 1周 | 着想、試作、自分で使う、直す、までを 1 回行うこと。 | タコ山田（`noriakiumei`）、2026年12月25日 17:50 JST、[Claude のプロジェクトのスレッド](https://claude.ai/code/project/chan_011rxpLKgPJt5N2Ex76UL1ix?thread=cmsg_011rxpLKgPJt5N2Ex76UL1ix1EdPenwmckFq1PEcgD7E8C)。AI が出した意味の案に「指摘直したら定義していいよ」。 |
 | 現在地の地図 | 創作支援の試作のアイデアの 1 つ。論文やクリエイターの創作活動で、自分が作っているものがどこまで進んだか（進行度）と、世界中の情報・研究・創作物と比べてどんな立ち位置にいるかを、目で見える形にするプロダクト。 | タコ山田（`noriakiumei`）、2026年12月25日 17:50 JST、[Claude のプロジェクトのスレッド](https://claude.ai/code/project/chan_011rxpLKgPJt5N2Ex76UL1ix?thread=cmsg_011rxpLKgPJt5N2Ex76UL1ix1EdPenwmckFq1PEcgD7E8C)。「論文やクリエイターの創作活動において、自分が何かを作るときにそれがどこまで進んだかっていう進行度と、世界中の情報や研究や創作物との比較関係、立ち位置、どのような立場にいるのかというのを視覚的に表現した創作支援の施策のアイデアのうちの一つのプロダクトのこと。」 |
-| いつでも相談できる相手 | 創作支援の試作の 2 つ目の案。映画「超かぐや姫！」のキャラクター、月見ヤチヨから着想を得た、ヒューマンコンピュータインターフェースの 1 つ。 | タコ山田（`noriakiumei`）、2026年12月25日 17:50 JST、[Claude のプロジェクトのスレッド](https://claude.ai/code/project/chan_011rxpLKgPJt5N2Ex76UL1ix?thread=cmsg_011rxpLKgPJt5N2Ex76UL1ix1EdPenwmckFq1PEcgD7E8C)。「創作支援の施策の2つ目の案であり、僕が超かぐや姫の映画のルナミヤ千代というキャラクターから着想を得たヒューマンコンピューターインターフェースのうちの一つ。」キャラクターの名前の表記は AI が直した。 |
+| いつでも相談できる相手 | 創作支援の試作の 2 つ目の案。映画「超かぐや姫！」のキャラクター、月見ヤチヨから着想を得た、ヒューマンコンピュータインターフェースの 1 つ。 | タコ山田（`noriakiumei`）、2026年12月25日 17:50 JST、[Claude のプロジェクトのスレッド](https://claude.ai/code/project/chan_011rxpLKgPJt5N2Ex76UL1ix?thread=cmsg_011rxpLKgPJt5N2Ex76UL1ix1EdPenwmckFq1PEcgD7E8C)。「創作支援の施策の2つ目の案であり、僕が超かぐや姫の映画のルナミヤ千代というキャラクターから着想を得たヒューマンコンピューターインターフェースのうちの一つ。」キャラクターの名前の表記は AI が直し、本人が「あってる」と確かめた。 |
 | 手で書く練習 | AI を使わず、実行できない画面に Python を話しながら書く練習。知識の質問 3 問も含む。 | タコ山田（`noriakiumei`）、2026年12月25日 17:50 JST、[Claude のプロジェクトのスレッド](https://claude.ai/code/project/chan_011rxpLKgPJt5N2Ex76UL1ix?thread=cmsg_011rxpLKgPJt5N2Ex76UL1ix1EdPenwmckFq1PEcgD7E8C)。AI が出した意味の案に「指摘直したら定義していいよ」。 |
 | 30秒説明 | NEMU. の 1 つの話題を、何に困り、なぜその方法を選び、どう確かめたかの順に、30 秒で話すこと。 | タコ山田（`noriakiumei`）、2026年12月25日 17:50 JST、[Claude のプロジェクトのスレッド](https://claude.ai/code/project/chan_011rxpLKgPJt5N2Ex76UL1ix?thread=cmsg_011rxpLKgPJt5N2Ex76UL1ix1EdPenwmckFq1PEcgD7E8C)。AI が出した意味の案に「指摘直したら定義していいよ」。 |
 | 教科書 | For Pixiv で作る勉強の資料。印刷する技術の知識のものと、印刷しない面接対策のものがある。 | タコ山田（`noriakiumei`）、2026年12月25日 17:50 JST、[Claude のプロジェクトのスレッド](https://claude.ai/code/project/chan_011rxpLKgPJt5N2Ex76UL1ix?thread=cmsg_011rxpLKgPJt5N2Ex76UL1ix1EdPenwmckFq1PEcgD7E8C)。AI が出した意味の案に「指摘直したら定義していいよ」。 |
+| 院試の土台 | 英語、基礎数学、アルゴリズムとデータ構造の 3 つ。「アルゴリズムとデータ構造」は院試の科目の名前で、データの並べ方と、探す・並べかえる手順を学ぶ分野のこと。 | タコ山田（`noriakiumei`）、2026年12月25日 18:00 JST、[Claude のプロジェクトのスレッド](https://claude.ai/code/project/chan_011rxpLKgPJt5N2Ex76UL1ix?thread=cmsg_011rxpLKgPJt5N2Ex76UL1ix1EdPenwmckFq1PEcgD7E8C)。AI が出した意味の案に「いいよ」。 |
 
 ## 未定義
 
 | 用語 | 資料での使われ方 | 出どころ |
 | --- | --- | --- |
-| 院試の土台 | 英語、基礎数学、アルゴリズムとデータ構造の 3 つ。「アルゴリズムとデータ構造」は、院試の科目の名前として使われている。 | [plan.md](../plan.md) |
 
 ## 使わない
 
