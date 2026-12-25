@@ -18,7 +18,7 @@ NEMU-Lab はアプリの仕様と結びついた決まりが多いので、道�
 3. 親で直す（`lab-work` の手順）。
 4. 子のフォルダを最新にし、ブランチを切ってから `node tools/kit/kit.mjs sync <子のフォルダ>`。差分を見て PR にする。`lab-*` の Skill を足したときは、`AGENTS.md` を配らない NEMU-Lab だけ、`AGENTS.md` と `docs/development/WORKFLOW.md` の Skills の並びに手で足す。
 
-子で共通のファイルを直すと、CI の `kit.mjs check` が落ちる。
+子で共通のファイルを直すと、CI の `kit.mjs check` が落ちる。子だけの Skill も、写し忘れ・大きさの上限・道具の許可を同じ検査が見る。
 
 ## 子を足す
 

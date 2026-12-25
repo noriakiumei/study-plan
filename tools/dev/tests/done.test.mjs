@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { jobs, plan } from "../ci-plan.mjs";
 import { claimed, criteria, judgeDone, reviewed } from "../lib/done.mjs";
 import { LEVELS, countLines, levelOf } from "../lib/level.mjs";
-import { SOURCE, drift, front, list, sync } from "../lib/skills.mjs";
+import { SOURCE, drift, front, list, problems, sync } from "../lib/skills.mjs";
 import { choose, digest, execute, resultOf, settle } from "../lib/test-run.mjs";
 import { counter } from "../lib/usage.mjs";
 
@@ -68,19 +68,15 @@ test("Issue の条件と、記録の申告を読む", () => {
 });
 
 test("Skills：正本と写しが同じ。頭に name と description があり、短い", () => {
-  assert.deepEqual(drift(top).filter((x) => x.why !== "正本がない"), [], "node tools/dev/dev.mjs skills で写す");
+  assert.deepEqual(problems(top), []); // 写しのずれ・大きさ・道具の許可
   const names = list(top);
   assert.ok(names.length >= 3);
-  let always = 0;
   for (const n of names) {
     const text = readFileSync(join(top, SOURCE, n, "SKILL.md"), "utf8").replace(/\r\n/g, "\n"), f = front(text);
     assert.equal(f?.name, n);
     assert.ok(f.description?.length > 20 && f.description.length <= 200, `${n}: description は 200 字まで`);
-    assert.ok(Buffer.byteLength(text) <= 4096, `${n}: 4 KB まで`);
     assert.doesNotMatch(text, /opus|sonnet|haiku|gpt-|fable/i, `${n}: モデルの名前を書かない`);
-    always += Buffer.byteLength(f.name + f.description);
   }
-  assert.ok(always <= 2048, "毎回読まれる分（名前と説明）は、合わせて 2 KB まで");
 });
 
 test("Skills を写す：足りない写しを作り、正本のない写しは消さずに知らせる", () => {
