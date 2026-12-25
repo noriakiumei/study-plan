@@ -1,0 +1,109 @@
+// 親と子のリポジトリを読んで、リポジトリ図鑑（index.html）が使う data.json の中身を作る。GitHub には読むだけ。
+// - ファイル・履歴：中身を除いた写し（blob:none の bare clone）を置き場所に作り、次からは差分だけを取る
+// - Issue・PR・公開の範囲：gh api（REST。GraphQL の使えない場所でも動く）
+// - つながり：relations.json に人が読める言葉で書き、1 本ずつ「根拠」の文が今もファイルにあるかを確かめる
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { gh, git } from "../dev/lib/sh.mjs";
+
+const DAY = 864e5, DAYS = 30, LEAF_MAX = 12;
+const here = (f) => fileURLToPath(new URL(f, import.meta.url));
+const json = (f) => JSON.parse(readFileSync(here(f), "utf8"));
+
+const KINDS = [
+  ["test", /(^|\/)(tests?|evals)\/|\.test\.\w+$|(^|\/)test_[^/]+$/],
+  ["doc", /\.(md|txt)$/i],
+  ["asset", /\.(png|jpe?g|webp|gif|svg|ico|icns|vrma?|glb|fbx|bvh|mp3|wav|ogg|woff2?|onnx|npz|bin|mcpb)$/i],
+  ["config", /\.(json|ya?ml|toml|lock)$|(^|\/)\.[^/]+$/i],
+];
+export const kindOf = (f) => KINDS.find(([, re]) => re.test(f))?.[0] ?? "code";
+
+/** いちばん長く当てはまる領域。なければ null（図では「ほか」） */
+export function areaOf(file, areas) {
+  let best = null, len = 0;
+  for (const a of areas) for (const p of a.paths ?? []) if (file.startsWith(p) && p.length > len) { best = a.key; len = p.length; }
+  return best;
+}
+
+/** ファイルをフォルダごとの粒にまとめる。大きいフォルダは 1 段ずつ分ける */
+export function leavesOf(files, depth = 1) {
+  const groups = new Map();
+  for (const f of files) {
+    const parts = f.split("/"), key = parts.length > depth ? `${parts.slice(0, depth).join("/")}/` : `${parts.slice(0, -1).join("/")}/`.replace(/^\/$/, "");
+    groups.set(key, [...(groups.get(key) ?? []), f]);
+  }
+  return [...groups].flatMap(([path, list]) => list.length > LEAF_MAX && path.split("/").length - 1 >= depth ? leavesOf(list, depth + 1) : [{ path, files: list }]);
+}
+
+/** git log（%x01 日時 %x02 題名、続けてファイル名）を、新しい順の [{ at, title, files }] にする */
+export const parseLog = (text) => text.split("\x01").slice(1).map((block) => {
+  const [head, ...files] = block.split("\n"), [at, title] = head.split("\x02");
+  return { at, title, files: files.filter(Boolean) };
+});
+
+export function build({ key, repo, areas, files, commits, shared, now }) {
+  const last = new Map(), recent = new Map(), since = now - DAYS * DAY;
+  for (const c of commits) for (const f of c.files) {
+    if (!last.has(f)) last.set(f, c.at);
+    if (Date.parse(c.at) >= since) recent.set(f, (recent.get(f) ?? 0) + 1);
+  }
+  const known = areas.map((a) => ({ key: a.key, name: a.name })), rest = { key: "other", name: "ほか" };
+  const out = [...known, rest].map((a) => {
+    const mine = files.filter((f) => (areaOf(f, areas) ?? "other") === a.key);
+    return {
+      ...a, files: mine.length,
+      leaves: leavesOf(mine).map((l) => {
+        const kinds = {};
+        for (const f of l.files) kinds[kindOf(f)] = (kinds[kindOf(f)] ?? 0) + 1;
+        const at = l.files.map((f) => last.get(f)).filter(Boolean).sort((x, y) => Date.parse(y) - Date.parse(x))[0] ?? null;
+        return { path: l.path, files: l.files.length, names: l.files.slice(0, 8).map((f) => f.slice(l.path.length)), shared: l.files.filter((f) => shared.has(f)).length, changes: l.files.reduce((n, f) => n + (recent.get(f) ?? 0), 0), at, kinds };
+      }),
+    };
+  }).filter((a) => a.key !== "other" || a.files);
+  const jst = (t) => new Date(t + 9 * 36e5).toISOString().slice(0, 10), days = Array(DAYS).fill(0), first = Date.parse(jst(now)) - (DAYS - 1) * DAY;
+  for (const c of commits) { const i = Math.round((Date.parse(jst(Date.parse(c.at))) - first) / DAY); if (i >= 0 && i < DAYS) days[i]++; }
+  return { key, repo, files: files.length, areas: out, days, firstDay: new Date(first).toISOString().slice(0, 10), commits: commits.slice(0, 6).map(({ at, title }) => ({ at, title })) };
+}
+
+function openRepo(repo, dir) {
+  if (existsSync(join(dir, "HEAD"))) git(["-C", dir, "fetch", "--quiet", "--prune", "origin", "+refs/heads/main:refs/heads/main"]);
+  else git(["clone", "--quiet", "--bare", "--filter=blob:none", "--single-branch", "--branch", "main", `https://github.com/${repo}`, dir]);
+  const at = (args, opt) => git(["-C", dir, ...args], opt);
+  const tree = new Map(at(["ls-tree", "-r", "main"]).split("\n").filter(Boolean).map((l) => { const [meta, path] = l.split("\t"); return [path, meta.split(" ")[2]]; }));
+  return { tree, head: at(["rev-parse", "--short", "main"]), show: (f) => (tree.has(f) ? at(["show", `main:${f}`], { quiet: true }) : null), log: () => parseLog(at(["log", "main", "--no-merges", "--format=%x01%cI%x02%s", "--name-only", "--no-renames"])) };
+}
+
+const pages = (path) => { const out = []; for (let page = 1; ; page++) { const got = JSON.parse(gh(["api", `${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${page}`])); out.push(...got); if (got.length < 100) return out; } };
+const slim = (x) => ({ n: x.number, title: x.title, url: x.html_url, at: x.merged_at ?? x.updated_at });
+
+/** relations.json の線に、根拠が今もあるかを付ける */
+export const checkEdges = (relations, show) => Object.fromEntries(Object.entries(relations).filter(([k]) => k !== "kinds").map(([scope, r]) => [scope, {
+  ...r, edges: r.edges.map((e) => { const [repo, path, words] = e.proof, text = show(repo, path); return { ...e, ok: text !== null && text !== undefined && text.includes(words) }; }),
+}]));
+
+export function collect({ cache, now = Date.now(), say = () => {} }) {
+  mkdirSync(cache, { recursive: true });
+  const conf = json("../kit/children.json"), manifest = json("../kit/manifest.json"), relations = json("relations.json");
+  const list = [{ repo: conf.parent, groups: ["tools", "base"] }, ...conf.children], open = new Map();
+  for (const c of list) { say(`${c.repo} を読んでいる`); open.set(c.repo.split("/")[1], openRepo(c.repo, join(cache, `${c.repo.split("/")[1]}.git`))); }
+  const parent = open.get(conf.parent.split("/")[1]);
+  const given = (groups) => [...parent.tree.keys()].filter((f) => !f.endsWith(".test.mjs") && groups.some((g) => manifest[g].some((p) => (p.endsWith("/") ? f.startsWith(p) : f === p))));
+  // 子の受け持ちは、親の README の表（| [名前](URL) | 受け持つこと |）から
+  const readme = parent.show("README.md") ?? "", roles = new Map([...readme.matchAll(/^\| \[([\w.-]+)\]\([^)]+\) \| (.+?) \|$/gm)].map((m) => [m[1], m[2]]));
+  const repos = list.map((c) => {
+    const key = c.repo.split("/")[1], r = open.get(key), isParent = c.repo === conf.parent;
+    const expect = given(c.groups), shared = new Set(expect.filter((f) => r.tree.has(f)));
+    // channels.json は子ごとに中身が違うので、比べない
+    const behind = isParent ? [] : expect.filter((f) => f !== "tools/discord/channels.json" && r.tree.get(f) !== parent.tree.get(f));
+    const about = isParent ? readme.split("\n").slice(1).find((l) => /^[^#\s<|!-]/.test(l)) ?? "" : roles.get(key) ?? "";
+    const meta = JSON.parse(gh(["api", `repos/${c.repo}`])), issues = pages(`repos/${c.repo}/issues?state=open`), closed = JSON.parse(gh(["api", `repos/${c.repo}/pulls?state=closed&sort=updated&direction=desc&per_page=30`]));
+    return {
+      ...build({ key, repo: c.repo, areas: JSON.parse(r.show("tools/dev/areas.json")).areas, files: [...r.tree.keys()], commits: r.log(), shared, now }),
+      parent: isParent, about, head: r.head, visibility: meta.visibility, url: meta.html_url, shared: shared.size, behind: behind.length,
+      issues: issues.filter((x) => !x.pull_request).map((x) => ({ ...slim(x), labels: x.labels.map((l) => l.name) })), pulls: issues.filter((x) => x.pull_request).map(slim),
+      merged: closed.filter((x) => x.merged_at).map(slim).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 5),
+    };
+  });
+  return { builtAt: new Date(now).toISOString(), kinds: relations.kinds, repos, relations: checkEdges(relations, (repo, path) => open.get(repo)?.show(path)) };
+}

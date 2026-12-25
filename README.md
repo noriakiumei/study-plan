@@ -5,6 +5,7 @@
 - 計画：[plan.md](plan.md)、進み具合：[progress.md](progress.md)、改善案：[proposals.md](proposals.md)、毎日の見直し：[reviews/](reviews/README.md)
 - AI の決まり：[AGENTS.md](AGENTS.md)、進め方のしくみ：[docs/development/](docs/development/README.md)
 - 用語辞書：[共通](docs/glossary.common.md)、[このリポジトリだけ](docs/glossary.md)
+- 全部のリポジトリの図：[リポジトリ図鑑](tools/repo-zukan/README.md)（`node tools/dev/dev.mjs zukan`）
 - 子に配るしくみ：[tools/kit/](tools/kit/README.md)、Discord：[tools/discord/](tools/discord/README.md)
 
 | 子 | 受け持つこと |

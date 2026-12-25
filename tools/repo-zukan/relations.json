@@ -1,0 +1,111 @@
+{
+  "kinds": {
+    "kit": { "name": "配る", "note": "道具と決まりの写し" },
+    "idea": { "name": "改善案", "note": "「親へ」の Issue と、Discord の投稿" },
+    "plan": { "name": "日程", "note": "予定と優先順位" },
+    "work": { "name": "中身", "note": "成果や材料の受け渡し" },
+    "rule": { "name": "条件", "note": "これを満たしてから動く" }
+  },
+  "all": {
+    "nodes": {
+      "discord": { "name": "Discord", "note": "リポジトリごとにチャンネルがある" },
+      "timetree": { "name": "TimeTree", "note": "予定を読み取るだけ" },
+      "gcal": { "name": "Google カレンダー", "note": "勉強の予定を書く先" },
+      "team": { "name": "チーム版 NEMU.", "note": "NEMU-Lab の複製元。取り込むだけで、書き込まない" }
+    },
+    "wide": { "study-plan": [0.5, 0.45], "NEMU-Lab": [0.17, 0.57], "for-pixiv": [0.42, 0.85], "research": [0.78, 0.74], "grad-exam": [0.85, 0.27], "team": [0.13, 0.14], "discord": [0.36, 0.1], "timetree": [0.52, 0.1], "gcal": [0.68, 0.1] },
+    "narrow": { "study-plan": [0.5, 0.42], "NEMU-Lab": [0.23, 0.65], "for-pixiv": [0.56, 0.89], "research": [0.8, 0.7], "grad-exam": [0.8, 0.27], "team": [0.18, 0.4], "discord": [0.19, 0.2], "timetree": [0.22, 0.06], "gcal": [0.7, 0.06] },
+    "edges": [
+      { "from": "study-plan", "to": "NEMU-Lab", "kind": "kit", "label": "道具と決まりを配る", "proof": ["study-plan", "tools/kit/children.json", "noriakiumei/NEMU-Lab"] },
+      { "from": "study-plan", "to": "for-pixiv", "kind": "kit", "label": "道具と決まりを配る", "proof": ["study-plan", "tools/kit/children.json", "noriakiumei/for-pixiv"] },
+      { "from": "study-plan", "to": "research", "kind": "kit", "label": "道具と決まりを配る", "proof": ["study-plan", "tools/kit/children.json", "noriakiumei/research"] },
+      { "from": "study-plan", "to": "grad-exam", "kind": "kit", "label": "道具と決まりを配る", "proof": ["study-plan", "tools/kit/children.json", "noriakiumei/grad-exam"] },
+      { "from": "NEMU-Lab", "to": "study-plan", "kind": "idea", "label": "「親へ」の改善案", "proof": ["NEMU-Lab", "AGENTS.md", "親へ"] },
+      { "from": "for-pixiv", "to": "study-plan", "kind": "idea", "label": "「親へ」の改善案", "proof": ["for-pixiv", "AGENTS.md", "親へ"] },
+      { "from": "research", "to": "study-plan", "kind": "idea", "label": "「親へ」の改善案", "proof": ["research", "AGENTS.md", "親へ"] },
+      { "from": "grad-exam", "to": "study-plan", "kind": "idea", "label": "「親へ」の改善案", "proof": ["grad-exam", "AGENTS.md", "親へ"] },
+      { "from": "study-plan", "to": "for-pixiv", "kind": "plan", "label": "日程と優先順位", "proof": ["for-pixiv", "README.md", "日程と優先順位は"] },
+      { "from": "study-plan", "to": "research", "kind": "plan", "label": "日程と優先順位", "proof": ["research", "README.md", "日程と優先順位は"] },
+      { "from": "study-plan", "to": "grad-exam", "kind": "plan", "label": "日程と優先順位", "proof": ["grad-exam", "README.md", "日程と優先順位は"] },
+      { "from": "NEMU-Lab", "to": "for-pixiv", "kind": "work", "label": "面接で説明する作品", "proof": ["for-pixiv", "README.md", "NEMU.の説明"] },
+      { "from": "research", "to": "for-pixiv", "kind": "work", "label": "志望理由の材料", "proof": ["study-plan", "proposals.md", "志望理由の材料"] },
+      { "from": "research", "to": "grad-exam", "kind": "work", "label": "志望先が試験科目を決める", "proof": ["study-plan", "plan.md", "志望先の試験科目に合わせて"] },
+      { "from": "team", "to": "NEMU-Lab", "kind": "work", "label": "履歴ごと複製", "proof": ["NEMU-Lab", "docs/personal-development.md", "Git の履歴ごと複製"] },
+      { "from": "discord", "to": "study-plan", "kind": "idea", "label": "1 日 1 回読む", "proof": ["study-plan", "AGENTS.md", "1 日 1 回読む"] },
+      { "from": "timetree", "to": "study-plan", "kind": "plan", "label": "予定を読む", "proof": ["study-plan", "timetree/README.md", "読み取りツール"] },
+      { "from": "study-plan", "to": "gcal", "kind": "plan", "label": "勉強の予定を書く", "proof": ["study-plan", "timetree/README.md", "Googleカレンダーだけ"] }
+    ]
+  },
+  "study-plan": {
+    "nodes": {
+      "timetree": { "name": "TimeTree" }, "gcal": { "name": "Google カレンダー" }, "discord": { "name": "Discord" }, "children": { "name": "子の 4 つのリポジトリ" }
+    },
+    "grid": [["timetree", "calendar", "plan", "gcal"], [null, "kit", "children", "discord"]],
+    "edges": [
+      { "from": "timetree", "to": "calendar", "kind": "plan", "label": "読み取るだけ", "proof": ["study-plan", "timetree/README.md", "読み取り専用"] },
+      { "from": "calendar", "to": "plan", "kind": "plan", "label": "空き時間", "proof": ["study-plan", "timetree/README.md", "予定を組む"] },
+      { "from": "plan", "to": "gcal", "kind": "plan", "label": "勉強の予定", "proof": ["study-plan", "timetree/README.md", "Googleカレンダーだけ"] },
+      { "from": "plan", "to": "children", "kind": "plan", "label": "日程と優先順位", "proof": ["for-pixiv", "README.md", "日程と優先順位は"] },
+      { "from": "kit", "to": "children", "kind": "kit", "label": "写しを配る", "proof": ["study-plan", "tools/kit/README.md", "kit.mjs sync"] },
+      { "from": "children", "to": "kit", "kind": "idea", "label": "「親へ」", "proof": ["study-plan", "tools/kit/README.md", "親へ"] },
+      { "from": "discord", "to": "plan", "kind": "idea", "label": "改善案", "proof": ["study-plan", "AGENTS.md", "1 日 1 回読む"] }
+    ]
+  },
+  "NEMU-Lab": {
+    "nodes": {
+      "cli": { "name": "Claude Code・Codex など" }, "cloud": { "name": "Cloudflare" }, "windows": { "name": "Windows のアプリと Chrome" }
+    },
+    "grid": [["house", "persona", "sync", "cloud"], ["ui", "ai", "cli", "security"], ["voice", "motion", "control", "windows"], ["performance", null, "dev", "release"]],
+    "edges": [
+      { "from": "house", "to": "persona", "kind": "work", "label": "日記に残す", "proof": ["NEMU-Lab", "README.md", "日記から長期記憶に残す"] },
+      { "from": "persona", "to": "ai", "kind": "work", "label": "思い出す", "proof": ["NEMU-Lab", "README.md", "日記から思い出して話す"] },
+      { "from": "persona", "to": "sync", "kind": "work", "label": "日記と記憶", "proof": ["NEMU-Lab", "README.md", "日記の行ごとのマージ"] },
+      { "from": "sync", "to": "cloud", "kind": "work", "label": "共有する", "proof": ["NEMU-Lab", "server/README.md", "Cloudflare Workers"] },
+      { "from": "ui", "to": "ai", "kind": "work", "label": "チャットで頼む", "proof": ["NEMU-Lab", "README.md", "チャットを開き、文字か声で頼む"] },
+      { "from": "ai", "to": "cli", "kind": "work", "label": "頭脳に聞く", "proof": ["NEMU-Lab", "README.md", "自分の AI がそのまま頭脳"] },
+      { "from": "security", "to": "cli", "kind": "rule", "label": "同意してから", "proof": ["NEMU-Lab", "README.md", "同意して接続"] },
+      { "from": "ai", "to": "voice", "kind": "work", "label": "読み上げる", "proof": ["NEMU-Lab", "README.md", "返事の読み上げ"] },
+      { "from": "ai", "to": "control", "kind": "work", "label": "MCP で操作", "proof": ["NEMU-Lab", "README.md", "AI が操作する道具を MCP サーバーとして出す"] },
+      { "from": "control", "to": "windows", "kind": "work", "label": "読む・押す", "proof": ["NEMU-Lab", "README.md", "Windows の画面を読む・押す"] },
+      { "from": "control", "to": "motion", "kind": "work", "label": "体で演じる", "proof": ["NEMU-Lab", "README.md", "ネムが体で演じて見せる"] },
+      { "from": "voice", "to": "motion", "kind": "work", "label": "口の動き", "proof": ["NEMU-Lab", "app/src/lip-sync.ts", ""] },
+      { "from": "performance", "to": "motion", "kind": "rule", "label": "要るときだけ描く", "proof": ["NEMU-Lab", "docs/decisions/029-draw-only-when-needed.md", "描かない"] },
+      { "from": "dev", "to": "release", "kind": "work", "label": "CI が作る", "proof": ["NEMU-Lab", "docs/decisions/006-pr-installer.md", "CI が作る Windows のインストーラー"] }
+    ]
+  },
+  "for-pixiv": {
+    "nodes": { "NEMU-Lab": { "name": "NEMU-Lab" }, "research": { "name": "research" }, "study-plan": { "name": "study-plan" } },
+    "grid": [["NEMU-Lab", "interview", "practice"], ["research", "prototype", "study-plan"], [null, null, "kit"]],
+    "edges": [
+      { "from": "NEMU-Lab", "to": "interview", "kind": "work", "label": "説明する作品", "proof": ["for-pixiv", "README.md", "NEMU.の説明"] },
+      { "from": "research", "to": "interview", "kind": "work", "label": "志望理由", "proof": ["study-plan", "proposals.md", "志望理由の材料"] },
+      { "from": "prototype", "to": "interview", "kind": "work", "label": "作って説明", "proof": ["study-plan", "plan.md", "うまくいかなかった点も説明できる"] },
+      { "from": "practice", "to": "interview", "kind": "work", "label": "コードの試験", "proof": ["study-plan", "plan.md", "コードを書く試験があった"] },
+      { "from": "study-plan", "to": "practice", "kind": "plan", "label": "日程", "proof": ["for-pixiv", "README.md", "日程と優先順位は"] },
+      { "from": "study-plan", "to": "prototype", "kind": "plan", "label": "日程", "proof": ["for-pixiv", "README.md", "日程と優先順位は"] },
+      { "from": "study-plan", "to": "kit", "kind": "kit", "label": "写し", "proof": ["study-plan", "tools/kit/children.json", "noriakiumei/for-pixiv"] }
+    ]
+  },
+  "research": {
+    "nodes": { "for-pixiv": { "name": "for-pixiv" }, "grad-exam": { "name": "grad-exam" }, "study-plan": { "name": "study-plan" } },
+    "grid": [["papers", "themes", "for-pixiv"], [null, "labs", "grad-exam"], [null, "study-plan", "kit"]],
+    "edges": [
+      { "from": "papers", "to": "themes", "kind": "work", "label": "裏づけ", "proof": ["research", "themes/mental-imagery-for-teaching.md", "papers/"] },
+      { "from": "themes", "to": "labs", "kind": "work", "label": "合う研究室", "proof": ["research", "themes/README.md", "labs/"] },
+      { "from": "themes", "to": "for-pixiv", "kind": "work", "label": "志望理由", "proof": ["study-plan", "proposals.md", "志望理由の材料"] },
+      { "from": "labs", "to": "grad-exam", "kind": "work", "label": "試験科目", "proof": ["study-plan", "plan.md", "志望先の試験科目に合わせて"] },
+      { "from": "study-plan", "to": "labs", "kind": "plan", "label": "日程", "proof": ["research", "README.md", "日程と優先順位は"] },
+      { "from": "study-plan", "to": "kit", "kind": "kit", "label": "写し", "proof": ["study-plan", "tools/kit/children.json", "noriakiumei/research"] }
+    ]
+  },
+  "grad-exam": {
+    "nodes": { "study-plan": { "name": "study-plan" }, "research": { "name": "research" } },
+    "grid": [["english", "math", "algorithms"], ["study-plan", "research", null], ["kit", null, null]],
+    "edges": [
+      { "from": "study-plan", "to": "english", "kind": "plan", "label": "日程", "proof": ["grad-exam", "README.md", "日程と優先順位は"] },
+      { "from": "research", "to": "math", "kind": "work", "label": "試験科目", "proof": ["study-plan", "plan.md", "志望先の試験科目に合わせて"] },
+      { "from": "research", "to": "algorithms", "kind": "work", "label": "試験科目", "proof": ["study-plan", "plan.md", "志望先の試験科目に合わせて"] },
+      { "from": "study-plan", "to": "kit", "kind": "kit", "label": "写し", "proof": ["study-plan", "tools/kit/children.json", "noriakiumei/grad-exam"] }
+    ]
+  }
+}
