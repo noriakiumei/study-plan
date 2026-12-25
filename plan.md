@@ -26,7 +26,7 @@ Dec 22, 2026 · @タコ山田
 | For Pixiv | 面接の準備（NEMU. の説明、志望理由、創作支援の試作、手で書く練習）、インターンの準備（MCP、FastAPI、PostgreSQL、Next.js、Gemini API、PHP、MySQL、UniVRM） |
 | NEMU. | アプリの改善だけ。この勉強計画の時間には入れない |
 | 研究 | 論文を読む、研究室訪問、進学先の検討 |
-| 院試（新しく作る） | 院試の土台（英語、基礎数学、アルゴリズムとデータ構造） |
+| 院試（[grad-exam](https://github.com/noriakiumei/grad-exam)） | 院試の土台（英語、基礎数学、アルゴリズムとデータ構造） |
 | 大学の授業 | 期末試験と課題 |
 
 ## 3月のインターンまで
