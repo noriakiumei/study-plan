@@ -1,5 +1,6 @@
 // このリポジトリだけの設定。道具の中身（dev.mjs・hook.mjs・lib/・map/・ci-plan.mjs）は、親の study-plan が正本で、どのリポジトリでも同じ。
 // 違うものは、ここと areas.json だけに書く。このファイルは親から写さない。
+import { join } from "node:path";
 
 /** main に直接入れてよいファイル。計画の文書だけ。広げるのは、本人が明示したときだけ */
 export const DIRECT = [/^(plan|progress|proposals)\.md$/, /^reviews\/[^/]+\.md$/, /^sources\/projects\/[^/]+\.md$/];
@@ -59,4 +60,12 @@ export const CLAUDE_ONLY_SKILLS = ["plan-review"];
 /** 読むだけにする GitHub の持ち主 */
 export const TEAM_OWNERS = ["OyasumiDopaTec", "p2hacks2026"];
 /** このリポジトリだけの操作：名前 → { help, run } */
-export const COMMANDS = {};
+export const COMMANDS = {
+  zukan: {
+    help: "zukan [--port 番号] [--no-open]   リポジトリ図鑑（親と子の関係と中身）を、この PC だけで開く",
+    async run({ opt, say, stateDir }) {
+      const { serveZukan } = await import("../repo-zukan/serve.mjs");
+      say(`${(await serveZukan({ cache: join(stateDir(), "repo-zukan"), port: Number(opt.port ?? 4177), open: !opt["no-open"], say })).url}（この PC だけ。Ctrl+C で終わる）`);
+    },
+  },
+};
