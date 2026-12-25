@@ -62,7 +62,7 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 0}dt{f
 </style>
 </head>
 <body>
-<header><h1>リポジトリ図鑑</h1><p id="fresh">読み込み中…</p></header>
+<header><h1 id="name">リポジトリ図鑑</h1><p id="fresh">読み込み中…</p></header>
 <div class="bar">
   <div class="set" role="group" aria-label="形"><b>形</b><div class="seg" id="views"></div></div>
   <div class="set" role="group" aria-label="範囲"><b>範囲</b><div class="seg" id="scopes"></div></div>
@@ -420,6 +420,8 @@ function panel() {
 const slug = () => `${st.view}-${st.scope.toLowerCase()}`;
 function refresh(move = true) {
   press("views", VIEWS, "view"); press("scopes", { all: "全体", ...Object.fromEntries(data.repos.map((r) => [r.key, r.key])) }, "scope"); press("colors", COLORS, "color"); press("sizes", SIZES, "size");
+  // 範囲をしぼったら「grad-exam図鑑」のように、そのリポジトリの図鑑として呼び分ける
+  $("name").textContent = document.title = st.scope === "all" ? "リポジトリ図鑑" : `${st.scope}図鑑`;
   key(); panel(); draw(move);
   try { if (location.hash.slice(1) !== slug()) history.replaceState(null, "", `#${slug()}`); localStorage.setItem("repo-zukan", JSON.stringify({ color: st.color, size: st.size })); } catch {}
 }
