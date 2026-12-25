@@ -2,8 +2,8 @@
 // - ファイル・履歴：中身を除いた写し（blob:none の bare clone）を置き場所に作り、次からは差分だけを取る
 // - Issue・PR・公開の範囲：gh api（REST。GraphQL の使えない場所でも動く）
 // - つながり：relations.json に人が読める言葉で書き、1 本ずつ「根拠」の文が今もファイルにあるかを確かめる
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gh, git } from "../dev/lib/sh.mjs";
 import { block, channels } from "../kit/kit.mjs";
@@ -67,10 +67,22 @@ export function build({ key, repo, areas, files, commits, shared, now }) {
   return { key, repo, files: files.length, areas: out, days, firstDay: new Date(first).toISOString().slice(0, 10), commits: commits.slice(0, 6).map(({ at, title }) => ({ at, title })) };
 }
 
-function openRepo(repo, dir) {
+/** そこに書くと、どれかのリポジトリでコミットできてしまうか（worktree・隣のリポジトリも） */
+export function insideRepo(path) {
+  let dir = dirname(resolve(path));
+  while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir);
+  return git(["rev-parse", "--is-inside-work-tree"], { cwd: realpathSync(dir), quiet: true }) === "true";
+}
+
+export function openRepo(repo, dir, url = `https://github.com/${repo}`) {
   // --git-dir で名指しする。-C だと、写しが壊れているときに上のフォルダの .git を見つけてしまう
   if (existsSync(join(dir, "HEAD"))) git([`--git-dir=${dir}`, "fetch", "--quiet", "--prune", "origin", "+refs/heads/main:refs/heads/main"]);
-  else git(["clone", "--quiet", "--bare", "--filter=blob:none", "--single-branch", "--branch", "main", `https://github.com/${repo}`, dir]);
+  else {
+    // 途中で止まった写しを使わないように、別の名前で作り、終わってから置く
+    rmSync(`${dir}.part`, { recursive: true, force: true });
+    git(["clone", "--quiet", "--bare", "--filter=blob:none", "--single-branch", "--branch", "main", url, `${dir}.part`]);
+    renameSync(`${dir}.part`, dir);
+  }
   const at = (args, opt) => git([`--git-dir=${dir}`, ...args], opt);
   const tree = new Map(at(["ls-tree", "-r", "main"]).split("\n").filter(Boolean).map((l) => { const [meta, path] = l.split("\t"); return [path, meta.split(" ")[2]]; }));
   return { tree, head: at(["rev-parse", "--short", "main"]), show: (f) => (tree.has(f) ? at(["show", `main:${f}`]) : null), log: () => parseLog(at(["log", "main", "--no-merges", "--format=%x01%cI%x02%s", "--name-only", "--no-renames"])) };

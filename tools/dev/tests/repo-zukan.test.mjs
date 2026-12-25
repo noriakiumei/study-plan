@@ -1,8 +1,11 @@
 // リポジトリ図鑑のデータ作り。GitHub には触れない
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { areaOf, behindOf, build, checkEdges, gapsOf, kindOf, leavesOf, parseLog } from "../../repo-zukan/collect.mjs";
+import { areaOf, behindOf, build, checkEdges, gapsOf, insideRepo, kindOf, leavesOf, openRepo, parseLog } from "../../repo-zukan/collect.mjs";
 import { handler } from "../../repo-zukan/serve.mjs";
 
 const relations = JSON.parse(readFileSync(new URL("../../repo-zukan/relations.json", import.meta.url), "utf8"));
@@ -48,7 +51,7 @@ test("relations.json：リポジトリの置き場所と、線の種類・両は
   for (const [scope, r] of Object.entries(relations)) {
     if (scope === "kinds") continue;
     const known = scope === "all" ? [...repos, ...Object.keys(r.nodes)] : r.grid.flat();
-    for (const e of r.edges) { assert.ok(relations.kinds[e.kind], `${scope}：${e.kind}`); for (const k of [e.from, e.to]) assert.ok(known.includes(k), `${scope}：${k} の置き場所がない`); assert.equal(e.proof.length, 3); }
+    for (const e of r.edges) { assert.ok(relations.kinds[e.kind], `${scope}：${e.kind}`); for (const k of [e.from, e.to]) assert.ok(known.includes(k), `${scope}：${k} の置き場所がない`); assert.equal(e.proof.length, 3); assert.ok(e.proof[2], `${scope}：${e.label} の根拠の文がない`); }
   }
 });
 
@@ -61,6 +64,23 @@ test("領域が変わった・設定のない子を、食い違いとして出�
   const one = { nodes: { out: {} }, grid: [["gone", "out"]], edges: [{ from: "gone", to: "out" }] }, rel = { all: { wide: { a: [0, 0] }, narrow: { a: [0, 0] } }, a: one };
   assert.deepEqual(gapsOf(rel, [{ key: "a", known: true, areas: [{ key: "new", name: "新しい" }, { key: "other", name: "ほか" }] }]).map((g) => g.what), ["なくなった領域「gone」が残っている", "新しい領域「新しい」に線がない"]);
   assert.equal(gapsOf(rel, [{ key: "b", known: false, areas: [] }]).length, 2);
+});
+
+test("写しを作って読む・コミットできる場所を見分ける・壊れた写しで外の Git に触れない", () => {
+  const top = mkdtempSync(join(tmpdir(), "zukan-test-")), run = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" }).trim();
+  try {
+    const src = join(top, "src"), outer = join(top, "outer");
+    for (const [d, text] of [[src, "元"], [outer, "外"]]) { mkdirSync(d); run(d, "init", "-q", "-b", "main"); writeFileSync(join(d, "a.md"), text); run(d, "add", "."); run(d, "commit", "-qm", text); }
+    run(outer, "worktree", "add", "-q", join(top, "tree"), "-b", "x");
+    assert.deepEqual([join(outer, "new/data.json"), join(top, "tree/data.json"), join(top, "data.json")].map(insideRepo), [true, true, false]);
+    const dir = join(outer, ".git/cache/src.git"), open = () => openRepo("o/src", dir, src);
+    assert.equal(open().show("a.md"), "元");
+    writeFileSync(join(src, "a.md"), "次"); run(src, "commit", "-qam", "次");
+    assert.equal(open().show("a.md"), "次");
+    // HEAD だけの壊れた写し：上の outer の main を書きかえずに止まる
+    const before = run(outer, "rev-parse", "main"); rmSync(dir, { recursive: true }); mkdirSync(dir); writeFileSync(join(dir, "HEAD"), "ref: refs/heads/main\n");
+    assert.throws(open); assert.equal(run(outer, "rev-parse", "main"), before);
+  } finally { rmSync(top, { recursive: true, force: true }); }
 });
 
 test("この PC に出すページは、図とデータだけを返す", async () => {

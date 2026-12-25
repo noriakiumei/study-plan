@@ -68,7 +68,7 @@
       { "from": "ai", "to": "control", "kind": "work", "label": "MCP で操作", "proof": ["NEMU-Lab", "README.md", "AI が操作する道具を MCP サーバーとして出す"] },
       { "from": "control", "to": "windows", "kind": "work", "label": "読む・押す", "proof": ["NEMU-Lab", "README.md", "Windows の画面を読む・押す"] },
       { "from": "control", "to": "motion", "kind": "work", "label": "体で演じる", "proof": ["NEMU-Lab", "README.md", "ネムが体で演じて見せる"] },
-      { "from": "voice", "to": "motion", "kind": "work", "label": "口の動き", "proof": ["NEMU-Lab", "app/src/lip-sync.ts", ""] },
+      { "from": "voice", "to": "motion", "kind": "work", "label": "口の動き", "proof": ["NEMU-Lab", "app/src/lip-sync.ts", "キャラの口を動かす"] },
       { "from": "performance", "to": "motion", "kind": "rule", "label": "要るときだけ描く", "proof": ["NEMU-Lab", "docs/decisions/029-draw-only-when-needed.md", "描かない"] },
       { "from": "dev", "to": "release", "kind": "work", "label": "CI が作る", "proof": ["NEMU-Lab", "docs/decisions/006-pr-installer.md", "CI が作る Windows のインストーラー"] }
     ]

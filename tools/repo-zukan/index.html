@@ -158,8 +158,9 @@ function graphAll() {
   const out = {}, thin = W < 640, rel = data.relations.all, pos = thin ? rel.narrow : rel.wide, repos = tops(), top = Math.max(...repos.map((n) => amount(n) ** 0.3)) || 1;
   H = thin ? 700 : Math.max(580, Math.min(760, innerHeight - 236));
   const big = Math.min(W * (thin ? 0.15 : 0.125), H * 0.145);
-  repos.forEach((n, i) => {
-    const [px, py] = pos[n.id] ?? [0.1 + 0.2 * i, 0.95], r = Math.max(big * (amount(n) ** 0.3 / top), thin ? 30 : 46), x = px * W, y = py * H;
+  const extra = repos.filter((n) => !pos[n.id]); // 置き場所をまだ書いていない子は、下に並べる
+  repos.forEach((n) => {
+    const [px, py] = pos[n.id] ?? [(extra.indexOf(n) + 1) / (extra.length + 1), 0.95], r = Math.max(big * (amount(n) ** 0.3 / top), thin ? 30 : 46), x = px * W, y = py * H;
     out[n.id] = ball(x, y, r, { ...fit(n.name, r * 1.75, r, thin ? 13 : 17, 10), cls: "in" });
     const live = n.kids, small = thin ? 3.5 : 6;
     live.forEach((a, j) => { const t = (j / live.length) * Math.PI * 2 - Math.PI / 2, q = small + (amount(a) ** 0.33) * (thin ? 0.6 : 1.1), d = r + (thin ? 11 : 19); out[a.id] = ball(x + Math.cos(t) * d, y + Math.sin(t) * d, q); });
