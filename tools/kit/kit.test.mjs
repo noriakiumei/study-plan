@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
@@ -39,6 +40,34 @@ test("配ったあとは同じ。変えると見つかり、上書きせずに�
   assert.match(readFileSync(f, "utf8"), /直した/);
   sync(d, child, { force: true });
   assert.deepEqual(drift(d), []);
+});
+test("子だけの Skill も、写し忘れ・大きさ・道具の許可を check が見つける", (t) => {
+  const d = temp(t), check = () => { const r = spawnSync(process.execPath, [join(d, "tools/kit/kit.mjs"), "check"], { encoding: "utf8", env: { ...process.env, GITHUB_ACTIONS: "" } }); return { code: r.status, out: r.stdout + r.stderr }; };
+  const put = (dir, n, text) => { mkdirSync(join(d, dir, "skills", n), { recursive: true }); writeFileSync(join(d, dir, "skills", n, "SKILL.md"), text); };
+  const skill = (n, { desc = "場面の説明", extra = "", body = "手順\n" } = {}) => `---\nname: ${n}\ndescription: ${desc}\n${extra}---\n${body}`;
+  const both = (n, text) => { put(".agents", n, text); put(".claude", n, text); };
+  const drop = (n) => { for (const dir of [".agents", ".claude"]) rmSync(join(d, dir, "skills", n), { recursive: true, force: true }); };
+  init(d, child);
+  sync(d, child);
+  assert.deepEqual(check(), { code: 0, out: "共通のファイルと Skills：問題なし\n" });
+  // 正しい子だけの Skill は通る。写しの改行だけの違いも通る
+  both("own", skill("own", { extra: "effort: low\n" }));
+  put(".claude", "own", skill("own", { extra: "effort: low\n" }).replace(/\n/g, "\r\n"));
+  assert.equal(check().code, 0);
+  drop("own");
+  const bad = (name, set, want) => { set(); const r = check(); assert.equal(r.code, 1, name); assert.match(r.out, want, name); drop("own"); drop("own2"); };
+  bad("写し忘れ", () => put(".agents", "own", skill("own")), /\.claude\/skills\/own\/ に写しがない/);
+  bad("写しが古い", () => { both("own", skill("own")); put(".claude", "own", skill("own", { body: "前の手順\n" })); }, /own\/SKILL\.md が正本と違う/);
+  bad("1 つが大きい", () => both("own", skill("own", { body: "あ".repeat(1400) })), /1 つ 4096 まで/);
+  bad("合計が大きい", () => { for (const n of ["own", "own2"]) both(n, skill(n, { desc: "あ".repeat(300) })); }, /合わせて \d+ バイト（2048 まで）/);
+  bad("説明を折り返して数えさせない", () => both("own", "---\nname: own\ndescription: >-\n  長い説明\n---\n"), /1 行の description/);
+  for (const extra of ["allowed-tools: Bash\n", "allowed-tools:\n  - Bash\n", '"allowed-tools": Bash\n', "hooks:\n  Stop: []\n"]) bad(extra, () => both("own", skill("own", { extra })), /name・description・effort のほかの行/);
+  bad("Claude Code だけの Skill の許可", () => put(".claude", "own", skill("own", { extra: "allowed-tools: Bash\n" })), /\.claude\/skills\/own\/SKILL\.md の頭に/);
+  bad("やめた Skill の写しが残る", () => put(".claude", "own", skill("own")), /\.claude\/skills\/own\/ に正本がない/);
+  bad("ほかのファイル", () => { both("own", skill("own")); writeFileSync(join(d, ".agents/skills/own/note.md"), "x"); }, /写されない）：note\.md/);
+  bad("CR だけの改行", () => both("own", "---\nname: own\ndescription: 説明\rallowed-tools: Bash\n---\n"), /制御文字/);
+  if (process.platform !== "win32") bad("リンク", () => symlinkSync(join(d, "docs"), join(d, ".claude/skills/own")), /own はフォルダではない/);
+  assert.equal(check().code, 0);
 });
 test("AGENTS.md は、印の中だけを配る。中を変えると見つかる", (t) => {
   const d = temp(t), f = join(d, "AGENTS.md");
