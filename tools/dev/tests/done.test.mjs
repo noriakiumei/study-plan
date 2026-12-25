@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { jobs, plan } from "../ci-plan.mjs";
 import { claimed, criteria, judgeDone, reviewed } from "../lib/done.mjs";
 import { LEVELS, countLines, levelOf } from "../lib/level.mjs";
+import { CLAUDE_ONLY_SKILLS } from "../local.mjs";
 import { SOURCE, drift, front, list, problems, sync } from "../lib/skills.mjs";
 import { choose, digest, execute, resultOf, settle } from "../lib/test-run.mjs";
 import { counter } from "../lib/usage.mjs";
@@ -68,7 +69,7 @@ test("Issue の条件と、記録の申告を読む", () => {
 });
 
 test("Skills：正本と写しが同じ。頭に name と description があり、短い", () => {
-  assert.deepEqual(problems(top), []); // 写しのずれ・大きさ・道具の許可
+  assert.deepEqual(problems(top, CLAUDE_ONLY_SKILLS), []); // 写しのずれ・大きさ・道具の許可
   const names = list(top);
   assert.ok(names.length >= 3);
   for (const n of names) {

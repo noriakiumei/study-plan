@@ -54,6 +54,8 @@ export const RUNTIME_FILES = [
 export const CRITICAL = [[/^tools\/discord\/(discord\.mjs|channels\.json)$|^\.github\/workflows\/discord\.yml$/, "外への送信"], [/^tools\/kit\/(kit\.mjs|children\.json)$/, "すべての子に効く"]];
 /** start が最後に出す案内（なければ空） */
 export const GUIDE = "";
+/** .claude/skills/ だけに置く Skill（正本を .agents/skills/ に置かないもの） */
+export const CLAUDE_ONLY_SKILLS = ["plan-review"];
 /** 読むだけにする GitHub の持ち主 */
 export const TEAM_OWNERS = ["OyasumiDopaTec", "p2hacks2026"];
 /** このリポジトリだけの操作：名前 → { help, run } */

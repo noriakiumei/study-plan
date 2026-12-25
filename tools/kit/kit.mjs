@@ -114,7 +114,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url).toLowerCase() === resolve(
       const bad = isParent ? checkParent() : drift(top);
       for (const b of bad) console.log(`${process.env.GITHUB_ACTIONS ? "::error::" : "✗ "}${isParent ? b : `${b} が、親の study-plan から配られたものと違う。ここでは直さず、親で直して配り直す`}`);
       // Skills は、そのリポジトリだけのものも見る。読み込みは、上のずれを出したあと（skills.mjs が壊れていても、ずれは伝わる）
-      const { problems } = await import("../dev/lib/skills.mjs"), skills = problems(top);
+      const { problems } = await import("../dev/lib/skills.mjs"), skills = problems(top, (await import("../dev/local.mjs")).CLAUDE_ONLY_SKILLS);
       for (const s of skills) console.log(`${process.env.GITHUB_ACTIONS ? "::error::" : "✗ "}${s}`);
       if (bad.length || skills.length) process.exitCode = 1; else console.log("共通のファイルと Skills：問題なし");
     } else if (!isParent) throw new Stop("これは子のリポジトリ。使えるのは check だけ。配るのは親の study-plan から");

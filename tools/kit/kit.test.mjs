@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
@@ -63,6 +63,10 @@ test("子だけの Skill も、写し忘れ・大きさ・道具の許可を che
   bad("説明を折り返して数えさせない", () => both("own", "---\nname: own\ndescription: >-\n  長い説明\n---\n"), /1 行の description/);
   for (const extra of ["allowed-tools: Bash\n", "allowed-tools:\n  - Bash\n", '"allowed-tools": Bash\n', "hooks:\n  Stop: []\n"]) bad(extra, () => both("own", skill("own", { extra })), /name・description・effort のほかの行/);
   bad("Claude Code だけの Skill の許可", () => put(".claude", "own", skill("own", { extra: "allowed-tools: Bash\n" })), /\.claude\/skills\/own\/SKILL\.md の頭に/);
+  bad("やめた Skill の写しが残る", () => put(".claude", "own", skill("own")), /\.claude\/skills\/own\/ に正本がない/);
+  bad("ほかのファイル", () => { both("own", skill("own")); writeFileSync(join(d, ".agents/skills/own/note.md"), "x"); }, /写されない）：note\.md/);
+  bad("CR だけの改行", () => both("own", "---\nname: own\ndescription: 説明\rallowed-tools: Bash\n---\n"), /制御文字/);
+  if (process.platform !== "win32") bad("リンク", () => symlinkSync(join(d, "docs"), join(d, ".claude/skills/own")), /own はフォルダではない/);
   assert.equal(check().code, 0);
 });
 test("AGENTS.md は、印の中だけを配る。中を変えると見つかる", (t) => {
