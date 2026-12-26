@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { audit, client, permissions, pick, problems, run, split } from "./discord.mjs";
+import { audit, client, permissions, pick, problems, run, show, split } from "./discord.mjs";
 
 const G = "1", chan = (id, name, over = [], type = 0) => ({ id, name, type, permission_overwrites: over });
 const list = [chan("10", "勉強計画"), chan("11", "nemu"), chan("12", "nemu", [], 2), chan("13", "研究")];
@@ -72,4 +72,11 @@ test("混んでいるときは待ってやり直す。断られたときに、�
   await assert.rejects(client("SECRET", async () => ({ ok: false, status: 401 }))("GET", "/x"), (e) => /401/.test(e.message) && !e.message.includes("SECRET"));
   await assert.rejects(client("SECRET", async () => { throw new Error("bad header SECRET"); })("POST", "/x", {}), (e) => /届いたかは分からない/.test(e.message) && !e.message.includes("SECRET"));
   await assert.rejects(client("SECRET", async () => ({ ok: true, status: 200, json: async () => { throw new Error(); } }))("POST", "/x", {}), /届いたかは分からない/);
+});
+
+test("リンクのプレビューを、印を付けて投稿の下に出す。壊れた形でも止まらない", () => {
+  const m = (embeds) => show({ id: "1", timestamp: "2026-12-26T14:00:00Z", author: { username: "a" }, content: "本文", embeds });
+  const plain = "[2026-12-26 23:00 JST] a id=1\n本文";
+  assert.equal(m([{ author: { name: "書いた人" }, title: "見出し", description: "説明\n::add-mask::x", url: "https://example.com" }]), `${plain}\n| 書いた人\n| 見出し\n| 説明\n| ::add-mask::x\n| https://example.com`);
+  for (const e of [undefined, [], [null], {}, "x", [{ type: "image", title: 1 }]]) assert.equal(m(e), plain);
 });
