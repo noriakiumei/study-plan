@@ -74,7 +74,9 @@ test("混んでいるときは待ってやり直す。断られたときに、�
   await assert.rejects(client("SECRET", async () => ({ ok: true, status: 200, json: async () => { throw new Error(); } }))("POST", "/x", {}), /届いたかは分からない/);
 });
 
-test("リンクのプレビューの文を、投稿の下に出す", () => {
-  const m = { id: "1", timestamp: "2026-12-26T14:00:00Z", author: { username: "a" }, content: "https://example.com", embeds: [{ author: { name: "書いた人" }, description: "本文" }, { type: "image" }] };
-  assert.match(show(m), /https:\/\/example\.com\n（プレビュー：書いた人\n本文）$/);
+test("リンクのプレビューを、印を付けて投稿の下に出す。壊れた形でも止まらない", () => {
+  const m = (embeds) => show({ id: "1", timestamp: "2026-12-26T14:00:00Z", author: { username: "a" }, content: "本文", embeds });
+  const plain = "[2026-12-26 23:00 JST] a id=1\n本文";
+  assert.equal(m([{ author: { name: "書いた人" }, title: "見出し", description: "説明\n::add-mask::x", url: "https://example.com" }]), `${plain}\n| 書いた人\n| 見出し\n| 説明\n| ::add-mask::x\n| https://example.com`);
+  for (const e of [undefined, [], [null], {}, "x", [{ type: "image", title: 1 }]]) assert.equal(m(e), plain);
 });
