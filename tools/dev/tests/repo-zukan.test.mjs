@@ -4,8 +4,9 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import test from "node:test";
-import { areaOf, behindOf, build, checkEdges, gapsOf, insideRepo, kindOf, leavesOf, openRepo, parseLog } from "../../repo-zukan/collect.mjs";
+import { areaOf, behindOf, build, checkEdges, gapsOf, insideRepo, kindOf, leavesOf, openRepo, parseLog, systemGaps } from "../../repo-zukan/collect.mjs";
 import { describe, short, usesOf } from "../../repo-zukan/roles.mjs";
 import { sorter, systemOf } from "../../repo-zukan/systems.mjs";
 import { handler } from "../../repo-zukan/serve.mjs";
@@ -71,20 +72,25 @@ test("領域が変わった・設定のない子を、食い違いとして出�
 
 test("写しを作って読む・コミットできる場所を見分ける・壊れた写しで外の Git に触れない", () => {
   const top = mkdtempSync(join(tmpdir(), "zukan-test-")), run = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" }).trim();
+  const allow = process.env.GIT_ALLOW_PROTOCOL; process.env.GIT_ALLOW_PROTOCOL = "file";
   try {
     const src = join(top, "src"), outer = join(top, "outer");
     for (const [d, text] of [[src, "元"], [outer, "外"]]) { mkdirSync(d); run(d, "init", "-q", "-b", "main"); writeFileSync(join(d, "a.md"), text); run(d, "add", "."); run(d, "commit", "-qm", text); }
     run(outer, "worktree", "add", "-q", join(top, "tree"), "-b", "x");
     assert.deepEqual([join(outer, "new/data.json"), join(top, "tree/data.json"), join(top, "data.json")].map(insideRepo), [true, true, false]);
-    const dir = join(outer, ".git/cache/src.git"), open = () => openRepo("o/src", dir, src);
+    // GitHub と同じく、中身を除いた写しを作れるようにする
+    run(src, "config", "uploadpack.allowFilter", "true"); run(src, "config", "uploadpack.allowAnySHA1InWant", "true");
+    const dir = join(outer, ".git/cache/src.git"), open = () => openRepo("o/src", dir, pathToFileURL(src).href);
     assert.equal(open().show("a.md"), "元");
     writeFileSync(join(src, "a.md"), "次"); run(src, "commit", "-qam", "次");
     assert.equal(open().show("a.md"), "次");
-    assert.equal(open().texts().get("a.md"), "次");
+    writeFileSync(join(src, "b.md"), "まだ取っていない"); run(src, "add", "."); run(src, "commit", "-qm", "b");
+    const r = open(), lost = () => run(top, `--git-dir=${dir}`, "rev-list", "--objects", "--missing=print", "--no-walk", "main").includes("?");
+    assert.equal(lost(), true); assert.deepEqual([...r.texts()], [["a.md", "次"], ["b.md", "まだ取っていない"]]); assert.equal(lost(), false);
     // HEAD だけの壊れた写し：上の outer の main を書きかえずに止まる
     const before = run(outer, "rev-parse", "main"); rmSync(dir, { recursive: true }); mkdirSync(dir); writeFileSync(join(dir, "HEAD"), "ref: refs/heads/main\n");
     assert.throws(open); assert.equal(run(outer, "rev-parse", "main"), before);
-  } finally { rmSync(top, { recursive: true, force: true }); }
+  } finally { if (allow === undefined) delete process.env.GIT_ALLOW_PROTOCOL; else process.env.GIT_ALLOW_PROTOCOL = allow; rmSync(top, { recursive: true, force: true }); }
 });
 
 test("この PC に出すページは、図とデータだけを返す", async () => {
@@ -100,6 +106,8 @@ test("ファイルの役割は、はじめの説明から取る。なければ�
   assert.equal(describe("a.ts", "const x = 1;\n// 途中のメモ\n"), "");
   assert.equal(describe("SKILL.md", "---\nname: x\ndescription: 手順\n---\n# 題\n"), "手順");
   assert.equal(describe("a.json", "{こわれている"), "");
+  assert.equal(describe("package.json", '{"name":"nemu"}'), "");
+  assert.equal(describe("template.md", "## 試し方\n\n# あと\n"), "");
   assert.equal(short("探す（まず近いもの。次に遠いもの）。残りは捨てる"), "探す（まず近いもの。次に遠いもの）");
 });
 
@@ -108,14 +116,16 @@ test("使っているファイルを、import・mod・use・invoke から読み�
     ["app/Cargo.toml", '[package]\nname = "app"\n'], ["app/src/main.rs", "mod chat;\nuse crate::chat::room;\n"],
     ["app/src/chat/mod.rs", "mod room;\n#[tauri::command]\npub async fn send() {}\n"], ["app/src/chat/room.rs", "// use super::nothing;\n"],
     ["ui/a.ts", 'import { b } from "./b";\nawait invoke("send");\n// import "./c";\n'], ["ui/b.ts", ""], ["ui/c.ts", ""],
+    ["ui/package.json", "{}"], ["ui/pages/x.html", '<script src="/a.ts"></script><link href="./x.css"><a href="https://example.com/a.ts">'], ["ui/pages/x.css", ""],
   ]));
   assert.deepEqual(uses.get("ui/a.ts"), ["app/src/chat/mod.rs", "ui/b.ts"]);
   assert.deepEqual(uses.get("app/src/main.rs"), ["app/src/chat/mod.rs", "app/src/chat/room.rs"]);
   assert.equal(uses.has("app/src/chat/room.rs"), false);
+  assert.deepEqual(uses.get("ui/pages/x.html"), ["ui/a.ts", "ui/pages/x.css"]);
 });
 
 test("しくみ：細かい指定が勝ち、分けていないファイルとなくなったファイルを出す", () => {
-  const parts = { all: { name: "全部", note: "", files: ["src/"] }, one: { name: "1 つ", note: "", files: ["src/a.ts", "src/gone.ts"] } };
+  const parts = { all: { name: "全部", note: "", files: ["src/"] }, one: { name: "1 つ", note: "", files: ["src/{a,gone}.ts"] } };
   assert.deepEqual(["src/a.ts", "src/b.ts", "x.md"].map(sorter(parts)), ["one", "all", null]);
   const files = ["src/a.ts", "src/b.ts", "x.md"], info = (f) => ({ text: f === "src/b.ts" ? "// 自分の説明\n" : "", kind: "code", lines: 1, at: null, changes: 0, shared: false });
   const written = { about: "", parts, nodes: {}, grid: [["all"]], edges: [{ from: "all", to: "one", kind: "work", label: "x", proof: ["f", "w"] }], roles: { "src/a.ts": "手で書いた役割" } };
@@ -124,6 +134,12 @@ test("しくみ：細かい指定が勝ち、分けていないファイルと�
   assert.deepEqual([s.stale, s.unplaced, s.edges[0].ok], [["src/gone.ts"], ["one"], false]);
   const auto = systemOf({ files, leaves: [{ path: "src/", files: files.slice(0, 2) }, { path: "", files: ["x.md"] }], info, uses: new Map([["x.md", ["src/a.ts"]]]), proof: () => true });
   assert.deepEqual(auto.edges.map((e) => [e.from, e.to, e.label]), [["f1", "f0", "使う 1"]]);
+});
+
+test("systems.json のずれ：なくなった領域と、どこにもないファイルだけを出す", () => {
+  const systems = { "*/kit": {}, "a/dev": { same: "*/kit" }, "a/gone": {} }, use = (key, base, stale) => ({ key, base, stale, unplaced: [] });
+  const repos = [{ systemsUsed: [use("*/kit", undefined, ["x", "y"])] }, { systemsUsed: [use("a/dev", "*/kit", ["y"])] }];
+  assert.deepEqual(systemGaps(systems, repos).map((g) => [g.where, g.what]), [["systems.json の */kit", "しくみに書いた「y」が、もうない"], ["systems.json の a/gone", "この領域が、もうない"]]);
 });
 
 test("systems.json：部品の置き場所と、線の種類・両はし・根拠がそろっている", () => {

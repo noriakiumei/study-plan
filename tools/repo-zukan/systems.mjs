@@ -14,6 +14,8 @@ export function pattern(p) {
   const list = p.replace(/[.+^$()|[\]\\]/g, "\\$&").replace(/\{([^}]*)\}/g, (_, x) => `(?:${x.replaceAll(",", "|")})`).replaceAll("*", "[^/]*"), re = new RegExp(`^${list}${p.endsWith("/") ? "" : "$"}`);
   return { rank: p.length + (p.includes("*") ? 1e3 : p.endsWith("/") ? 0 : 1e4), test: (f) => re.test(f) };
 }
+/** "a/{b,c}.rs" を ["a/b.rs", "a/c.rs"] に開く。1 つだけなくなっても気づけるように */
+export const spread = (p) => { const m = /^(.*?)\{([^}]*)\}(.*)$/.exec(p); return m ? m[2].split(",").flatMap((x) => spread(m[1] + x + m[3])) : [p]; };
 /** ファイル → 部品のキー。いちばん細かい指定が勝つ。どれにも当たらなければ null */
 export function sorter(parts) {
   const all = Object.entries(parts).flatMap(([key, p]) => p.files.map((f) => ({ key, ...pattern(f) }))).sort((a, b) => b.rank - a.rank);
@@ -61,6 +63,6 @@ export function systemOf({ files, leaves, written, info, uses, proof }) {
     for (const f of files) for (const g of uses.get(f) ?? []) if (at.has(g) && at.get(g) !== at.get(f)) { const k = `${at.get(f)}|${at.get(g)}`; n.set(k, (n.get(k) ?? 0) + 1); }
     edges = [...n].map(([k, c]) => ({ from: k.split("|")[0], to: k.split("|")[1], kind: "work", label: `使う ${c}`, ok: true }));
   }
-  const stale = written ? Object.values(parts).flatMap((p) => p.files).concat(Object.keys(written.roles ?? {})).filter((p) => !files.some(pattern(p).test)) : [];
+  const stale = written ? [...new Set(Object.values(parts).flatMap((p) => p.files).concat(Object.keys(written.roles ?? {})).flatMap(spread))].filter((p) => !files.some(pattern(p).test)) : [];
   return { about: written?.about ?? "", written: !!written, parts: out, nodes: written?.nodes ?? {}, grid: written?.grid ?? [], edges, stale, unplaced: written ? out.filter((p) => p.key !== "rest" && !order.includes(p.key)).map((p) => p.key) : [] };
 }

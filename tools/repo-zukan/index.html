@@ -411,6 +411,8 @@ function drawEdges(at) {
 
 /* ---------- 描く ---------- */
 const now = new Map(), dom = new Map();
+/** 動き終わったあとの置き場所。now は動きの途中の値 */
+let goals = new Map();
 function ensure(n) {
   if (dom.has(n.id)) return dom.get(n.id);
   const said = n.type === "leaf" ? `${n.repo.key}/${n.raw.path}${n.raw.role ? `\n${n.raw.role}` : ""}` : n.name || "ほかのファイルを見せる";
@@ -438,17 +440,19 @@ function draw(move = true) {
     if (l?.items) for (const i of l.items) { const e = svg("tspan", { x: i.x ?? 0, y: i.y, "font-size": i.size, ...(i.left ? { "text-anchor": "start" } : {}), ...(i.thin ? { "font-weight": 400 } : {}), ...(i.sub ? { style: "fill:var(--sub)", "font-weight": 400 } : {}) }); e.textContent = i.s; t.append(e); }
     else if (l) { t.setAttribute("font-size", l.size); l.lines.forEach((s, i) => { const e = svg("tspan", { x: 0, y: (l.dy ?? 0) + (i - (l.lines.length - 1) / 2) * l.size * 1.2 }); e.textContent = s; t.append(e); }); }
   }
-  clearTimeout(timer); cancelAnimationFrame(raf);
+  clearTimeout(timer); cancelAnimationFrame(raf); goals = to;
   const paint = (k) => { const e = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; for (const [id, b] of to) { const a = from.get(id), v = {}; for (const p in b) v[p] = a[p] + (b[p] - a[p]) * e; now.set(id, v); const g = dom.get(id), r = g.firstChild; r.setAttribute("x", v.x - v.w / 2); r.setAttribute("y", v.y - v.h / 2); r.setAttribute("width", v.w); r.setAttribute("height", v.h); r.setAttribute("rx", v.r); g.children[1].setAttribute("transform", `translate(${v.x} ${v.y})`); g.style.opacity = v.o < 1 ? v.o : ""; if (k === 1 && !b.o) g.style.visibility = "hidden"; } };
   const lines = () => { drawEdges(at); mark(); $("edges").style.opacity = $("marks").style.opacity = 1; };
   if (still) { paint(1); lines(); } else { $("links").replaceChildren(); $("edges").style.opacity = $("marks").style.opacity = 0; const t0 = performance.now(), step = (t) => { const k = Math.min(Math.max((t - t0) / 750, 0), 1); paint(k); if (k < 1) raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step); timer = setTimeout(lines, 620); }
 }
+/** ファイルの置き場所。畳まれていれば「ほか N 個」の行 */
+const seat = (n) => [n, n.up?.more].map((x) => x && goals.get(x.id)).find((x) => x?.o);
 /** 選んだファイルから、使っているもの・使われているものへ線を引く。つながる行の id を返す */
 function links(s) {
   const { uses, by } = around(s.repo, s.raw), out = new Set(), g = $("links"); g.replaceChildren();
   for (const [list, c, from] of [[uses, "--work", true], [by, "--idea", false]]) for (const f of list) {
     const hit = placeOf(s.repo, f), id = hit && `${s.repo.key}/${hit.area.key}#${hit.part.key}:${hit.item.path}`, n = nodes.get(id); if (!n || out.has(id) || n.id === s.id) continue;
-    out.add(id); const A = now.get(s.id), B = now.get(id) ; if (!A || !B?.o) continue;
+    out.add(id); const A = seat(s), B = seat(n); if (!A || !B) continue;
     const near = Math.abs(A.x - B.x) < 9, d = near ? -1 : B.x > A.x ? 1 : -1, x1 = A.x + (d * A.w) / 2, x2 = near ? B.x - B.w / 2 : B.x - (d * B.w) / 2, m = near ? -26 : (x2 - x1) / 2, a = `${x1} ${A.y}C${x1 + m} ${A.y} ${near ? x2 + m : x2 - m} ${B.y} ${x2} ${B.y}`;
     g.append(svg("path", { d: `M${a}`, stroke: `var(${c})` }), svg("circle", { cx: from ? x2 : x1, cy: from ? B.y : A.y, r: 5, style: `fill:var(${c})` }));
   }
@@ -466,7 +470,7 @@ function mark() {
 
 /* ---------- 切り替え ---------- */
 /** 範囲を替える。領域のしくみは「リポジトリ/領域」 */
-function go(scope, sel = null) { st.scope = scope; if (inArea()) openArea(); st.sel = sel; st.only = st.open = null; refresh(); }
+function go(scope, sel = null) { st.scope = scope; if (inArea()) openArea(); st.sel = sel; st.only = null; const n = nodes.get(sel); st.open = n?.file ? n.up.id : null; refresh(); }
 function press(id, list, key, now = st[key], set = (k) => { st[key] = k; st.only = null; refresh(); }) {
   $(id).replaceChildren(...Object.entries(list).map(([k, v]) => el("button", { type: "button", "data-k": k, "aria-pressed": String(now === k), onclick: () => set(k) }, key === "view" ? (() => { const i = svg("svg", { viewBox: "0 0 24 24", "aria-hidden": true, "stroke-linecap": "round", "stroke-linejoin": "round" }, svg("path", { d: v[2] })); return i; })() : null, key === "view" ? v[0] : v)));
 }
@@ -501,7 +505,7 @@ function repoPanel(r) {
     el("p", {}, link(r.url, "GitHub で開く"), `（${r.visibility === "public" ? "公開" : "非公開"}）`)];
 }
 /** 役割を先に、ファイル名をあとに書いた行。押すと、図の中のそのファイルへ動く */
-const fileRow = (repo, area, part, x) => { const id = `${repo.key}/${area.key}#${part.key}:${x.path}`; return el("button", { type: "button", onclick: () => { if (st.scope !== `${repo.key}/${area.key}`) return go(`${repo.key}/${area.key}`, id); if (st.view === "graph" && !now.get(id)?.o) { st.open = `${st.scope}#${part.key}`; draw(false); } st.sel = id; panel(); mark(); } }, el("b", {}, x.role || "説明がまだ書かれていない"), el("small", {}, fileName(x), st.scope !== `${repo.key}/${area.key}` ? `・${area.name}` : "")); };
+const fileRow = (repo, area, part, x) => { const id = `${repo.key}/${area.key}#${part.key}:${x.path}`; return el("button", { type: "button", onclick: () => { if (st.scope !== `${repo.key}/${area.key}`) return go(`${repo.key}/${area.key}`, id); if (st.view === "graph" && !goals.get(id)?.o) { st.open = `${st.scope}#${part.key}`; draw(false); } st.sel = id; panel(); mark(); } }, el("b", {}, x.role || "説明がまだ書かれていない"), el("small", {}, fileName(x), st.scope !== `${repo.key}/${area.key}` ? `・${area.name}` : "")); };
 const listed = (title, list, max = 60) => { const x = items(title, list, max); x[1]?.classList.add("list"); return x; };
 const tiedRows = (repo, files) => { const seen = new Set(); return files.map((f) => placeOf(repo, f)).filter((h) => h && !seen.has(h.item) && seen.add(h.item)).map((h) => fileRow(repo, h.area, h.part, h.item)); };
 function systemPanel(n) {
@@ -531,7 +535,7 @@ function panel() {
       ...items("進行中の PR", data.repos.flatMap((r) => r.pulls.map((p) => ({ ...p, r: r.key }))).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map((p) => [link(p.url, p.title), el("small", {}, `${p.r}・${md(p.at)}`)]), 6),
       ...items("最近入った変更", data.repos.flatMap((r) => r.merged.map((p) => ({ ...p, r: r.key }))).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map((p) => [link(p.url, p.title), el("small", {}, `${p.r}・${md(p.at)}`)]), 5)];
   } else if (n.type === "repo") body = [...repoPanel(n.raw), ...items("つながり", edgeItems((e) => [e.from, e.to].includes(n.id)), 12)];
-  else if (n.type === "ext") body = [el("h2", {}, n.name), n.raw.note && el("p", {}, n.raw.note), ...items("つながり", edgeItems((e) => [e.from, e.to].includes(n.id.slice(1))), 12)];
+  else if (n.type === "ext") body = [el("h2", {}, n.name), n.raw.note && el("p", {}, n.raw.note), ...items("つながり", edgeItems((e) => [idOf(e.from), idOf(e.to)].includes(n.id)), 12)];
   else if (n.type === "area") body = [...systemPanel(n), ...items("ほかの領域とのつながり", edgeItems((e) => st.scope !== "all" && [e.from, e.to].includes(n.raw.key)), 12)];
   else { const l = n.raw; body = [el("h2", {}, l.path || "直下のファイル"), el("p", {}, `${n.repo.key}・${n.up.name}`), stats(["ファイル", l.files], ["30 日の変更", l.changes], ["最後の変更", l.at ? md(l.at) : "不明"]), ...items("中身", Object.entries(l.kinds).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${KIND[k][0]} ${v}`)), ...items("ファイル", l.names, 8), el("p", {}, link(`${n.repo.url}/tree/main/${l.path}`, "GitHub で開く"))]; }
   const area = n?.type === "leaf" && !n.file ? n.up : n?.type === "area" && !n.part ? n : null, dive = area?.raw.files ? el("button", { class: "go", type: "button", onclick: () => go(area.id) }, `${area.name} のしくみを見る`) : n?.type === "repo" && st.scope === "all" ? el("button", { class: "go", type: "button", onclick: () => go(n.id) }, `${n.repo.key} の中を見る`) : null;

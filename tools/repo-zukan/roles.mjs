@@ -34,10 +34,12 @@ export function describe(path, raw) {
   const text = raw.replace(/^\ufeff/, "").replace(/\r/g, ""), lines = text.split("\n"), ext = /\.(\w+)$/.exec(path)?.[1]?.toLowerCase() ?? "";
   if (ext === "md") {
     const head = /^---\n([\s\S]*?)\n---/.exec(text), said = head && /^description:\s*(.+)$/m.exec(head[1])?.[1];
-    return clean(said ?? /^#+\s+(.+)$/m.exec(text)?.[1] ?? "").replace(/^["']|["']$/g, "");
+    // 題（# 1 つ）だけを使う。途中の見出しは、ファイルの説明ではない
+    const [, deep, title] = /^(#+)\s+(.+)$/m.exec(text) ?? [];
+    return clean(said ?? (deep === "#" ? title : "")).replace(/^["']|["']$/g, "");
   }
   if (ext === "json") {
-    try { const j = JSON.parse(text), s = j.description ?? j.title ?? j.about ?? j.note ?? j.name; return typeof s === "string" ? clean(s) : ""; } catch { return ""; }
+    try { const j = JSON.parse(text), s = j.description ?? j.title ?? j.about ?? j.note; return typeof s === "string" ? clean(s) : ""; } catch { return ""; }
   }
   if (ext === "html") return clean(/<title>([^<]+)<\/title>/i.exec(text)?.[1] ?? "");
   if (ext === "py") return paragraph(/^(#.*\n|\s*\n)*"""/.test(text) ? between(text, '"""', '"""') : comment(lines, [/^#(?!!) ?/]));
@@ -76,7 +78,9 @@ export function usesOf(texts) {
   for (const [f, raw] of texts) {
     const t = bare(raw), hit = new Set(), add = (g) => { if (g && g !== f && has(g)) hit.add(g); return has(g); }, dir = posix.dirname(f);
     if (/\.[cm]?[jt]sx?$|\.html$/.test(f)) {
-      for (const m of t.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\bsrc=)["'](\.{1,2}\/[^"'?]+)[^"']*["']/g)) { const at = posix.join(dir, m[1]); [at, `${at}.ts`, `${at}.tsx`, `${at}/index.ts`, at.replace(/\.js$/, ".ts")].some(add); }
+      // HTML の「/src/main.ts」は、package.json のあるフォルダから数える（Vite の書き方）
+      if (f.endsWith(".html")) { let root = dir; while (root !== "." && !has(`${root}/package.json`)) root = posix.dirname(root); for (const m of t.matchAll(/\b(?:src|href)=["'](\/?)([^"'?#:]+)["'?#]/g)) add(posix.join(m[1] ? root : dir, m[2])); }
+      for (const m of t.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.{1,2}\/[^"'?]+)[^"']*["']/g)) { const at = posix.join(dir, m[1]); [at, `${at}.ts`, `${at}.tsx`, `${at}/index.ts`, at.replace(/\.js$/, ".ts")].some(add); }
       for (const m of t.matchAll(/\binvoke\s*(?:<[^()]*>)?\(\s*["'](\w+)["']/g)) for (const g of handlers.get(m[1]) ?? []) add(g);
     } else if (f.endsWith(".rs")) {
       const root = crateOf(f, has), me = /\/(mod|lib|main)\.rs$/.test(f) ? dir : f.slice(0, -3);

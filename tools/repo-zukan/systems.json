@@ -610,6 +610,8 @@
       "tools/kit/children.json": "親と子の一覧",
       "tools/kit/manifest.json": "配るファイルの一覧",
       "tools/kit/kit.lock.json": "配られたファイルの控え",
+      ".github/pull_request_template.md": "PR の本文に書くことのひな形",
+      "tools/kit/AGENTS.common.md": "子の AGENTS.md に入れる、共通の決まり",
       "tools/kit/kit.test.mjs": "配るしくみの試験",
       "tools/discord/discord.test.mjs": "許したチャンネルだけを使うかの試験",
       "tools/kit/start/": "新しい子を作るときのひな形",

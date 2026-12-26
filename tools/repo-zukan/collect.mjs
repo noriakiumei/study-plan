@@ -56,12 +56,11 @@ export function build({ key, repo, areas, files, commits, shared, now, texts = n
   }
   const uses = usesOf(texts), info = (f) => { const text = texts.get(f); return { text, kind: kindOf(f), lines: text ? text.replace(/\n$/, "").split("\n").length : 0, at: last.get(f) ?? null, changes: recent.get(f) ?? 0, shared: shared.has(f) }; };
   const known = areas.map((a) => ({ key: a.key, name: a.name })), rest = { key: "other", name: "ほか" };
-  const gaps = [], out = [...known, rest].map((a) => {
+  const used = [], out = [...known, rest].map((a) => {
     const mine = files.filter((f) => (areaOf(f, areas) ?? "other") === a.key);
     const leaves = leavesOf(mine), own = systems[`${key}/${a.key}`] ?? systems[`*/${a.key}`], written = own?.same ? systems[own.same] : own;
     const { stale, unplaced, ...system } = systemOf({ files: mine, leaves, written, info, uses, proof: (path, words) => proof(path, words) });
-    // 何か所かで共通に使うしくみ（*/…）は、リポジトリによってないファイルがあってよい
-    if (!own?.same && systems[`${key}/${a.key}`]) gaps.push(...stale.map((p) => `しくみに書いた「${p}」が、もうない`), ...unplaced.map((p) => `しくみの部品「${p}」の置き場所がない`));
+    if (own) used.push({ key: systems[`${key}/${a.key}`] ? `${key}/${a.key}` : `*/${a.key}`, base: own.same, stale, unplaced });
     return {
       ...a, files: mine.length, system,
       leaves: leaves.map((l) => {
@@ -74,7 +73,20 @@ export function build({ key, repo, areas, files, commits, shared, now, texts = n
   }).filter((a) => a.key !== "other" || a.files);
   const jst = (t) => new Date(t + 9 * 36e5).toISOString().slice(0, 10), days = Array(DAYS).fill(0), first = Date.parse(jst(now)) - (DAYS - 1) * DAY;
   for (const c of commits) { const i = Math.round((Date.parse(jst(Date.parse(c.at))) - first) / DAY); if (i >= 0 && i < DAYS) days[i]++; }
-  return { key, repo, files: files.length, areas: out, uses: Object.fromEntries(uses), systemGaps: gaps, days, firstDay: new Date(first).toISOString().slice(0, 10), commits: commits.slice(0, 6).map(({ at, title }) => ({ at, title })) };
+  return { key, repo, files: files.length, areas: out, uses: Object.fromEntries(uses), systemsUsed: used, days, firstDay: new Date(first).toISOString().slice(0, 10), commits: commits.slice(0, 6).map(({ at, title }) => ({ at, title })) };
+}
+
+/** systems.json と実際のファイルのずれ。何か所かで使うしくみは、どこにもないファイルだけを出す */
+export function systemGaps(systems, repos) {
+  const used = repos.flatMap((r) => r.systemsUsed), out = [];
+  for (const key of Object.keys(systems)) {
+    const direct = used.filter((u) => u.key === key), all = used.filter((u) => u.key === key || u.base === key), where = `systems.json の ${key}`;
+    if (!(key.startsWith("*/") ? all : direct).length) { out.push({ what: "この領域が、もうない", where }); continue; }
+    if (systems[key].same) continue;
+    for (const p of all[0].stale) if (all.every((u) => u.stale.includes(p))) out.push({ what: `しくみに書いた「${p}」が、もうない`, where });
+    for (const p of all[0].unplaced) out.push({ what: `しくみの部品「${p}」の置き場所がない`, where });
+  }
+  return out;
 }
 
 /** そこに書くと、どれかのリポジトリでコミットできてしまうか（worktree・隣のリポジトリも） */
@@ -127,7 +139,6 @@ export function gapsOf(relations, repos) {
     const rel = relations[r.key], where = `${r.key} の図`;
     if (!r.known) out.push({ what: "領域の設定（areas.json）がまだない", where: r.key });
     if (!rel || !relations.all.wide[r.key] || !relations.all.narrow[r.key]) out.push({ what: "relations.json にまだ書いていない", where: r.key });
-    for (const what of r.systemGaps ?? []) out.push({ what, where: r.key });
     if (!rel) continue;
     const areas = r.areas.filter((a) => a.key !== "other").map((a) => a.key), grid = rel.grid.flat().filter(Boolean), known = [...areas, ...Object.keys(rel.nodes)];
     for (const k of new Set([...grid, ...rel.edges.flatMap((e) => [e.from, e.to])])) if (!known.includes(k)) out.push({ what: `なくなった領域「${k}」が残っている`, where });
@@ -164,5 +175,5 @@ export function collect({ cache, now = Date.now(), say = () => {} }) {
       merged: closed.filter((x) => x.merged_at).map(slim).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 5),
     };
   });
-  return { builtAt: new Date(now).toISOString(), kinds: relations.kinds, repos, gaps: gapsOf(relations, repos), relations: checkEdges(relations, (repo, path) => open.get(repo)?.show(path)) };
+  return { builtAt: new Date(now).toISOString(), kinds: relations.kinds, repos, gaps: [...gapsOf(relations, repos), ...systemGaps(systems, repos)], relations: checkEdges(relations, (repo, path) => open.get(repo)?.show(path)) };
 }
