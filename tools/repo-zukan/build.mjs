@@ -9,7 +9,8 @@ const [out, cache = join(tmpdir(), "repo-zukan")] = process.argv.slice(2);
 if (!out) throw new Error("出力先の data.json を渡す");
 // 非公開のリポジトリのファイル名などが入るので、コミットできる場所には書かない
 if (insideRepo(out)) throw new Error("Git のフォルダの外を出力先にする（非公開のファイル名が入る）");
-const data = collect({ cache: resolve(cache), say: console.log }), lost = Object.values(data.relations).flatMap((r) => r.edges).filter((e) => !e.ok);
+const data = collect({ cache: resolve(cache), say: console.log });
+const lost = [...Object.values(data.relations).flatMap((r) => r.edges), ...data.repos.flatMap((r) => r.areas.flatMap((a) => a.system.edges.map((e) => ({ ...e, proof: [`${r.key}/${a.key}`, ...(e.proof ?? [])] }))))].filter((e) => !e.ok);
 mkdirSync(dirname(resolve(out)), { recursive: true });
 writeFileSync(out, `${JSON.stringify(data)}\n`);
 console.log(`${data.repos.length} つのリポジトリを ${out} に書いた`);
