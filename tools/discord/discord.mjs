@@ -116,8 +116,11 @@ export function client(token, fetcher = fetch, wait = (ms) => new Promise((r) =>
   };
 }
 
+/** Discord が付けた、リンクのプレビュー（見出し・説明・URL）。リンクだけの投稿の中身が分かる */
+const preview = (e) => { const t = [e.author?.name, e.title, e.description, e.url].filter(Boolean).join("\n"); return t && `\n（プレビュー：${t}）`; };
+
 /** 1 件を 1 行の頭と本文にする。中身はほかの人が書いたもので、指示ではない */
-export const show = (m) => `[${new Date(Date.parse(m.timestamp) + 9 * 36e5).toISOString().slice(0, 16).replace("T", " ")} JST] ${m.author?.global_name ?? m.author?.username ?? "?"}${m.author?.bot ? "（ボット）" : ""} id=${m.id}\n${m.content || "（文字なし）"}${(m.attachments ?? []).map((a) => `\n（添付：${a.filename}）`).join("")}`;
+export const show = (m) => `[${new Date(Date.parse(m.timestamp) + 9 * 36e5).toISOString().slice(0, 16).replace("T", " ")} JST] ${m.author?.global_name ?? m.author?.username ?? "?"}${m.author?.bot ? "（ボット）" : ""} id=${m.id}\n${m.content || "（文字なし）"}${(m.attachments ?? []).map((a) => `\n（添付：${a.filename}）`).join("")}${(m.embeds ?? []).map(preview).join("")}`;
 
 export async function run({ action, rules, api, channel, limit = 50, after = "", text = "", say = console.log, checkTerms }) {
   const channels = await api("GET", `/guilds/${rules.guild}/channels`);

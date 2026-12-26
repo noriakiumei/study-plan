@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { audit, client, permissions, pick, problems, run, split } from "./discord.mjs";
+import { audit, client, permissions, pick, problems, run, show, split } from "./discord.mjs";
 
 const G = "1", chan = (id, name, over = [], type = 0) => ({ id, name, type, permission_overwrites: over });
 const list = [chan("10", "勉強計画"), chan("11", "nemu"), chan("12", "nemu", [], 2), chan("13", "研究")];
@@ -72,4 +72,9 @@ test("混んでいるときは待ってやり直す。断られたときに、�
   await assert.rejects(client("SECRET", async () => ({ ok: false, status: 401 }))("GET", "/x"), (e) => /401/.test(e.message) && !e.message.includes("SECRET"));
   await assert.rejects(client("SECRET", async () => { throw new Error("bad header SECRET"); })("POST", "/x", {}), (e) => /届いたかは分からない/.test(e.message) && !e.message.includes("SECRET"));
   await assert.rejects(client("SECRET", async () => ({ ok: true, status: 200, json: async () => { throw new Error(); } }))("POST", "/x", {}), /届いたかは分からない/);
+});
+
+test("リンクのプレビューの文を、投稿の下に出す", () => {
+  const m = { id: "1", timestamp: "2026-12-26T14:00:00Z", author: { username: "a" }, content: "https://example.com", embeds: [{ author: { name: "書いた人" }, description: "本文" }, { type: "image" }] };
+  assert.match(show(m), /https:\/\/example\.com\n（プレビュー：書いた人\n本文）$/);
 });
