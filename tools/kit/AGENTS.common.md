@@ -6,7 +6,7 @@ node tools/dev/dev.mjs status
 
 Issue の状態と再開地点が出る（フックが同じものを渡していれば、打たなくてよい）。claude.ai のクラウドなど、GitHub の GraphQL が使えない場所では、`gh api` で Issue を読み、`start --slug` で始める。
 
-状況を聞かれた・調べてと頼まれただけなら、読んで答えるだけにする。手順は `.agents/skills/` の Skills：`lab-work`・`lab-handoff`・`lab-review`・`lab-merge`・`lab-skill`・`lab-discord`。操作ごとに頼まれなくてよいかは [`WORKFLOW.md`](docs/development/WORKFLOW.md) の「権限」、短い頼みの受け取り方は「短い頼み」。
+状況を聞かれた・調べてと頼まれただけなら、読んで答えるだけにする。手順は Skills（`.agents/skills/`）：`lab-work`・`lab-handoff`・`lab-review`・`lab-merge`・`lab-skill`・`lab-discord`。操作ごとに頼まれなくてよいかは [`WORKFLOW.md`](docs/development/WORKFLOW.md) の「権限」、短い頼みの受け取り方は「短い頼み」。
 
 - 道具・決まり・ひな形を変えるときは、`dev.mjs start` で作った作業場所で直し、PR にする。
 - `tools/dev/local.mjs` の `DIRECT` にあるファイル（計画やメモ）だけは、`main` で直し、コミットしてから `git push origin main` だけで入れてよい。ほかの変更と混ぜない。
