@@ -507,6 +507,7 @@ const stats = (...rows) => el("dl", {}, rows.map(([k, v]) => el("div", {}, el("d
 const edgeItems = (test) => [flow()].flatMap((r) => r.edges.filter(test).map((e) => { const name = (k) => r.nodes[k]?.name ?? nodes.get(idOf(k))?.name ?? k, [repo, path] = inArea() ? [repoKey(), e.proof?.[0]] : e.proof, src = data.repos.find((x) => x.key === repo); return !path ? [`${name(e.from)} → ${name(e.to)}：${e.label}`] : [`${name(e.from)} → ${name(e.to)}：${e.label}`, el("small", { class: e.ok ? null : "warn" }, e.ok ? "根拠：" : "根拠の文が見つからない：", link(`${src?.url}/blob/main/${path}`, `${repo}/${path}`))]; }));
 const work = (x) => [link(x.url, x.title), el("small", {}, `#${x.n}・${md(x.at)}`)];
 function repoPanel(r) {
+  if (r.closed) return [el("h2", {}, r.key), el("p", {}, r.about)];
   return [el("h2", {}, r.key), el("p", {}, r.about), brainDoor(r.key), stats(["ファイル", r.files], ["PR", r.pulls.length], ["Issue", r.issues.length]),
     r.behind ? el("p", { class: "warn" }, `親から配られた写しのうち ${r.behind} 個が、親の最新と違う`) : r.parent ? null : el("p", {}, "親から配られた写しは最新"),
     el("h3", {}, `30 日のコミット：${sum(r.days, (d) => d)}`), el("div", { class: "days", "aria-hidden": "true" }, r.days.map((d) => el("i", { style: `height:${100 * Math.sqrt(d / Math.max(...r.days, 1))}%`, title: d }))),
