@@ -9,13 +9,13 @@
 <!-- 自動：ここから（dev.mjs record が書き直す。手で直さない） -->
 - ブランチ：`claude/project-thread-8omfpn`
 - 基準：`d838ede`（origin/main との分かれ目）
-- 変わった場所：.claude/skills（2）、AGENTS.md（1）、docs/records（1）、progress.md（1）、tools/dev（2）（コミットしていないもの 4 件）
+- 変わった場所：.claude/skills（2）、AGENTS.md（1）、docs/records（1）、progress.md（1）、tools/dev（2）
 - 変えた共通の境目：CI の合否の条件
 - 領域の仕様：plan.md、tools/kit/README.md
 - 試験（`dev.mjs test` が残したもの。動かしていないものは通ったことにしない）：
-  - 軽いチェック：通った（`c60e958`＋コミットしていない変更、2026-12-28 14:24 JST）
+  - 軽いチェック：通った（`3928453`、2026-12-28 14:24 JST）
 - 状態：作業中（最終保存 2026-12-28 14:24 JST）
-<!-- nemu-tests: [{"job":"light","name":"軽いチェック","sha":"c60e958b6a519d24bac70dcfb8663650c1f8e7ee","result":"passed","dirty":true}] -->
+<!-- nemu-tests: [{"job":"light","name":"軽いチェック","sha":"3928453bc231c6dfc4f3e5c46d8645d08abcf6bd","result":"passed","dirty":false}] -->
 <!-- 自動：ここまで -->
 
 ## 目的
