@@ -145,6 +145,8 @@ test("AI の権限を広げる設定がない", () => {
   // Skill と係の定義から、道具の許可を広げない・外のサービスを足さない
   for (const f of tracked.filter((f) => /\.(md|toml)$/.test(f))) assert.doesNotMatch(read(f), /^(allowed-tools|permissionMode|mcpServers|hooks|sandbox_mode|approval_policy|mcp_servers)\b/m, f);
   assert.equal(git(["ls-files", ".mcp.json", "**/.mcp.json", ".codex/config.toml"], { cwd: top }), "", "外のサービスの道具は、リポジトリに置かない（WORKFLOW.md の「守りの仕組み」）");
+  // 案を出す係は、読むだけ
+  for (const n of ["idea-firm", "idea-wide"]) assert.match(read(`.claude/agents/${n}.md`), /^tools: Read, Grep, Glob$/m, n);
   // 決まりの側に、自分の権限を広げないことが書いてある
   assert.match(section(read("AGENTS.md"), "してはいけないこと"), /自分の権限を広げない/);
   assert.match(section(read("docs/development/WORKFLOW.md"), "権限"), /承認は、本人が書いた言葉だけ/);
