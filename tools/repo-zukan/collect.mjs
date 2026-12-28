@@ -3,6 +3,7 @@
 // - Issue・PR・公開の範囲：gh api（REST。GraphQL の使えない場所でも動く）
 // - しくみとファイルの役割：systems.json と、ファイルのはじめの説明（roles.mjs・systems.mjs）
 // - つながり：relations.json に人が読める言葉で書き、1 本ずつ「根拠」の文が今もファイルにあるかを確かめる
+import { brainOf, REPO as BRAIN } from "./brain.mjs";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -175,5 +176,6 @@ export function collect({ cache, now = Date.now(), say = () => {} }) {
       merged: closed.filter((x) => x.merged_at).map(slim).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 5),
     };
   });
-  return { builtAt: new Date(now).toISOString(), kinds: relations.kinds, repos, gaps: [...gapsOf(relations, repos), ...systemGaps(systems, repos)], relations: checkEdges(relations, (repo, path) => open.get(repo)?.show(path)) };
+  const lab = open.get(BRAIN), brain = lab && brainOf((path) => lab.show(path)); // ネムの脳の図は NEMU-Lab のコードから
+  return { builtAt: new Date(now).toISOString(), kinds: relations.kinds, repos, brain: brain ? { ...brain.data, repo: BRAIN, url: repos.find((r) => r.key === BRAIN).url } : null, gaps: [...gapsOf(relations, repos), ...systemGaps(systems, repos), ...(brain?.gaps ?? [])], relations: checkEdges(relations, (repo, path) => open.get(repo)?.show(path)) };
 }
