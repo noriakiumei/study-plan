@@ -26,7 +26,7 @@ const blocks = (text, name) => text.split(new RegExp(`^    ${name} \\{`, "m")).s
 const value = (block, name) => { const v = field(block, name); return v === null ? null : literal(v); };
 
 /** 1 つの数と、数の並び（`[f64; 8]`・`[(f64, f64); 7]`） */
-export const numbers = (text) => Object.fromEntries([...text.matchAll(/^\s*(?:pub )?const (\w+): \[[^\]]*f64[^\]]*\] = (\[.*?\]);/gm)].map(([, k, v]) => [k, literal(v)]).concat([...text.split(/^#\[cfg\(test\)\]/m)[0].matchAll(/^\s*(?:pub )?const (\w+): (?:f64|f32|i64|u32|usize) = (-?[\d_.]+)(?: \* ([\d_.]+))?;/gm)].map(([, k, a, b]) => [k, +(Number(a.replaceAll("_", "")) * Number((b ?? "1").replaceAll("_", ""))).toPrecision(12)])));
+export const numbers = (all, text = all.split(/^#\[cfg\(test\)\]/m)[0]) => Object.fromEntries([...text.matchAll(/^\s*(?:pub )?const (\w+): \[[^\]]*f64[^\]]*\] = (\[.*?\]);/gm)].map(([, k, v]) => [k, literal(v)]).concat([...text.matchAll(/^\s*(?:pub )?const (\w+): (?:f64|f32|i64|u32|usize) = (-?[\d_.]+)(?: \* ([\d_.]+))?;/gm)].map(([, k, a, b]) => [k, +(Number(a.replaceAll("_", "")) * Number((b ?? "1").replaceAll("_", ""))).toPrecision(12)])));
 export const kindsOf = (text) => blocks(text, "Kind").map((b) => ({
   id: /^"/.test(field(b, "id")) ? value(b, "id") : text.match(new RegExp(`const ${field(b, "id")}: &str = "(.+?)"`))?.[1], name: value(b, "name"), eases: value(b, "eases").map(([[n], x]) => [NEEDS.indexOf(n), x]), effort: value(b, "effort"),
   big: field(b, "big") === "true", lively: field(b, "lively") === "true", pose: field(b, "pose").replace("Pose::", ""), no: field(b, "act") === "Act::NotYet", say: ["maybe", "want", "go"].map((k) => value(b, k)),
@@ -51,13 +51,15 @@ export function brainOf(show, brain = written()) {
     for (const f of p.files ?? []) if (show(full(f)) == null) gaps.push({ what: `「${p.name}」のファイル ${f} が、もうない`, where });
     for (const s of p.steps ?? []) { s.ok = !s.file || !!show(full(s.file))?.includes(s.proof); if (!s.ok) gaps.push({ what: `「${p.name}」の「${s.title}」の根拠が見つからない`, where }); }
   }
-  const read = { needs: needsOf(src("will/core.rs")), kinds: kindsOf(src("will/kinds.rs")), ways: waysOf(src("will/ways.rs")), lines: linesOf(src("will/ways.rs")), episodes: episodesOf(src("will/episodes.rs")) };
-  const feels = feelsOf(src("will/core.rs")), ties = tiesOf(show(PERSON) ?? ""), say = src("persona/mod.rs").match(/const TIES: .*?= (\[[\s\S]*?\]);/)?.[1];
+  // 書き方が大きく変わって読めなくても、図鑑のほかの所は出せるように、空にして知らせる
+  const tryRead = (of, text, empty) => { try { return of(text); } catch { return empty; } };
+  const read = { needs: tryRead(needsOf, src("will/core.rs"), []), kinds: tryRead(kindsOf, src("will/kinds.rs"), []), ways: tryRead(waysOf, src("will/ways.rs"), []), lines: tryRead(linesOf, src("will/ways.rs"), []), episodes: tryRead(episodesOf, src("will/episodes.rs"), []) };
+  const feels = tryRead(feelsOf, src("will/core.rs"), {}), ties = tryRead(tiesOf, show(PERSON) ?? "", {}), says = tryRead((t) => literal(t.match(/const TIES: .*?= (\[[\s\S]*?\]);/)[1].replace(/\(/g, "[").replace(/\)/g, "]")), src("persona/mod.rs"), []);
   for (const [k, v] of Object.entries(read)) if (!v.length) gaps.push({ what: `コードから ${k} を読み取れない（書き方が変わった）`, where: "brain.mjs" });
-  const nums = Object.fromEntries(Object.entries(NUMS).map(([k, f]) => [k, numbers(show(full(f)) ?? "")]));
+  const nums = Object.fromEntries(Object.entries(NUMS).map(([k, f]) => [k, tryRead(numbers, show(full(f)) ?? "", {})]));
   for (const [k, re] of [["START", /Kept::Clear \| Kept::Mistaken => (-[\d.]+)/], ["PATCHY", /Kept::Patchy => (-[\d.]+)/]]) { const hit = src("will/past.rs").match(re); if (hit) nums.past[k] = +hit[1]; }
-  if (["danced", "walked", "cut-short", "back"].some((k) => !feels[k]) || !ties.pair || !say) gaps.push({ what: "コードから、気分と関係の動く分を読み取れない", where: "brain.mjs" });
-  for (const [f, words] of brain.formulas) if (!show(full(f))?.includes(words)) gaps.push({ what: `画面の計算のもと「${words}」が ${f} にない。brain.js の式も直す`, where: "brain.mjs" });
+  if (["danced", "walked", "cut-short", "back"].some((k) => !feels[k]) || !ties.pair || says.length !== 8) gaps.push({ what: "コードから、気分と関係の動く分を読み取れない", where: "brain.mjs" });
+  for (const [f, words] of brain.formulas) if (!show(full(f))?.includes(words)) gaps.push({ what: `画面の数か計算のもと「${words}」が ${f} にない。brain.json の文か brain.js の式も直す`, where: "brain.mjs" });
   for (const [k, list] of Object.entries(brain.uses)) for (const n of list) if (nums[k]?.[n] === undefined) gaps.push({ what: `コードから ${NUMS[k]} の ${n} を読み取れない`, where: "brain.mjs" });
-  return { data: { ...brain, ...read, feels, ties, says: say ? literal(say.replace(/\(/g, "[").replace(/\)/g, "]")) : [], nums, broken: gaps.some((g) => g.where === "brain.mjs") }, gaps };
+  return { data: { ...brain, ...read, feels, ties, says, nums, broken: gaps.some((g) => g.where === "brain.mjs") }, gaps };
 }

@@ -65,7 +65,7 @@ function dive(x) { st.inside = x; st.sel = x; show(); say(); scrollTo({ top: 0 }
 function panel() {
   const x = st.sel, p = P[x], s = D.scenes[st.scene], box = $("bpanel"), go = p && deep(x) ? `<button type="button" class="go" id="bgo">${p.missing ? "どう作るかを見る" : "中でどう動くかを見る"}</button>` : ""; let h;
   if (s) h = `<h2>${s.title}</h2><ol class="tour">${s.steps.map((t, i) => `<li><button type="button" data-i="${i}" aria-current="${i === st.step}"><i>${i + 1}</i><span><b>${t.title}</b><small>${t.text}</small></span></button></li>`).join("")}</ol><div class="turn"><button type="button" id="bprev">前へ</button><button type="button" id="bnext">次へ</button></div>`;
-  else if (!p) h = `<h2>脳の中身</h2><p class="role">いま動いている部品は ${Object.values(P).filter((q) => q.at && !q.missing).length} 個。どれも、文を書く外の AI には頼まず、この PC の中で計算する。</p><p>部品を押すと説明が出る。もう 1 回押すと、中でどう動くかが見られる。</p><h3>まず見るなら</h3><ul>${[["old", "どの話を思い出すかの決め方"], ["will", "ネムが自分から動く理由"], ["hear", "答えるか、待つかの決め方"]].map(([k, t]) => `<li><button type="button" class="plain" style="width:100%;text-align:left" data-dive="${k}">${P[k].name}：${t}</button></li>`).join("")}</ul>`;
+  else if (!p) h = `<h2>脳の中身</h2><p class="role">いま動いている部品は ${Object.values(P).filter((q) => q.at && !q.missing).length} 個。ほとんどを、文を書く外の AI に頼まず、この PC の中で計算する。頼むのは、夜に書く夢の日記と、箱庭で 1 日 1 回の特別な出来事だけ。</p><p>部品を押すと説明が出る。もう 1 回押すと、中でどう動くかが見られる。</p><h3>まず見るなら</h3><ul>${[["old", "どの話を思い出すかの決め方"], ["will", "ネムが自分から動く理由"], ["hear", "答えるか、待つかの決め方"]].map(([k, t]) => `<li><button type="button" class="plain" style="width:100%;text-align:left" data-dive="${k}">${P[k].name}：${t}</button></li>`).join("")}</ul>`;
   else if (p.missing) { const m = D.missing[x]; h = `<h2>${m.name}</h2><p class="role">まだない</p>${go}<h3>いま</h3><p>${m.now}</p><h3>作ると</h3><p>${m.plan}</p>`; }
   else h = `<h2>${p.name}</h2><p class="role">${p.role}</p>${go}${p.example ? `<h3>たとえば</h3><p>${p.example}</p>` : ""}${p.likeness ? `<h3>人の脳でいうと（たとえ）</h3><p>${p.likeness}</p>` : ""}<h3>つながり</h3><ul>${D.edges.filter((e) => e[0] === x || e[1] === x).map(([a, b, t]) => `<li>${a === x ? `${P[b].name}へ` : `${P[a].name}から`}：${t}</li>`).join("")}</ul>`;
   box.innerHTML = `<button type="button" class="bclose">閉じる</button>${h}`; box.classList.toggle("open", !!p); $("bstage").classList.toggle("scene", !!s); box.scrollTop = 0;
@@ -92,7 +92,8 @@ function inside() {
   $("bback").onclick = () => { st.inside = null; st.sel = null; show(); say(); };
   for (const b of root.querySelectorAll("[data-dive]")) b.onclick = () => dive(b.dataset.dive);
   for (const b of root.querySelectorAll("[data-out]")) b.onclick = () => { st.inside = null; st.sel = b.dataset.out; st.scene = "parts"; show(); say(); };
-  if (!p.missing) W[x]?.run($("btry"), $("bmore"));
+  // コードから数を読めなかったときも、説明と、図鑑のほかの所は見られるようにする
+  if (!p.missing) try { W[x]?.run($("btry"), $("bmore")); if (D.broken && /NaN|undefined/.test($("btry")?.innerHTML + $("bmore").innerHTML)) throw new Error("読めない数がある"); } catch (e) { console.error(e); $("btry").innerHTML = "<p>NEMU-Lab のコードから数を読み取れなかったので、動かす図は出せない。</p>"; $("bmore").replaceChildren(); }
 }
 const voidView = (m) => `<p class="inrole">まだない部分。</p><div class="plans"><div class="box"><h3>いま</h3><p>${m.now}</p></div><div class="box"><h3>作ると</h3><p>${m.plan}</p></div></div><h3 style="margin:26px 0 10px">中でこう動かす予定</h3><ol class="steps plan">${m.does.map((t, i) => `<li><i>${i + 1}</i><div><b>${t}</b></div></li>`).join("")}</ol><p class="note">くわしい理由と研究は <a href="${D.design}" target="_blank" rel="noopener">ネムの脳 v2</a> にある。</p>`;
 
@@ -187,21 +188,21 @@ W.old = { title: "きっかけを変えて、何を思い出すかを見る", le
   function paint() {
     const hits = new Map(D.episodes.map((e) => [e.no, pull(s, e.cues)]).filter(([, h]) => h));
     list = D.episodes.filter((e) => hits.has(e.no) && !["Record", "Lost"].includes(e.kept)).map((e) => score(e, hits.get(e.no))).sort((a, b) => b.total - a.total);
-    const live = list.filter((x) => !x.fresh && x.total > N.past.PAST_BAR), top = live[0]?.total ?? 0, all = live.reduce((a, x) => a + Math.exp((x.total - top) / N.past.SPREAD), 0), chance = (x) => (live.includes(x) ? Math.exp((x.total - top) / N.past.SPREAD) / all : 0), at = (v) => (v + 3.5) / 5.5;
+    const live = list.filter((x) => !x.fresh && x.total > N.past.PAST_BAR), may = list.some((x) => !x.fresh && x.total + N.past.NOISE > N.past.PAST_BAR), top = live[0]?.total ?? 0, all = live.reduce((a, x) => a + Math.exp((x.total - top) / N.past.SPREAD), 0), chance = (x) => (live.includes(x) ? Math.exp((x.total - top) / N.past.SPREAD) / all : 0), at = (v) => (v + 3.5) / 5.5;
     const on = list.find((x) => x.e.no === s.pickNo) ?? list[0];
     $("orows").innerHTML = list.slice(0, 8).map((x) => row(title(x.e), x.group.map(cueName).join("＋"), [[0, at(x.total), chance(x) ? "" : "un"]], at(N.past.PAST_BAR), chance(x) ? `${Math.round(100 * chance(x))}%` : x.fresh ? "休み" : "—", `data-no="${x.e.no}" aria-pressed="${x === on}"`)).join("") || "<p>合う話がない。ここでは何も思い出さない。</p>";
     for (const b of $("orows").querySelectorAll("button")) b.onclick = () => { s.pickNo = +b.dataset.no; paint(); $("orows").querySelector(`[data-no="${s.pickNo}"]`)?.focus(); };
     $("osum").hidden = !on; if (on) $("osum").innerHTML = `<b>${title(on.e)}</b>：思い出しやすさ ${on.base.toFixed(2)}、きっかけ ＋${on.cue.toFixed(2)}${on.had > 0.01 ? `、浮かんだばかり −${on.had.toFixed(2)}` : ""}。<br>合わせて ${on.total.toFixed(2)}（境は ${N.past.PAST_BAR}）。${on.fresh ? `${N.past.AGAIN} 時間たつまで、また浮かばない。` : `本物では、ここに ±${N.past.NOISE} のゆらぎが付く。`}<br>${on.group.map((c) => `「${cueName(c)}」は ${fan(c)} 話が使うきっかけなので、強さ ${power(c).toFixed(2)}`).join("。")}。`;
     [...$("oshelf").children].forEach((b, i) => b.classList.toggle("hit", hits.has(D.episodes[i].no)));
-    $("osay").textContent = s.last ? s.last[0] : list.some(chance) ? "……（まだ思い出していない）" : "……（何も浮かばない）"; $("owhy").textContent = s.last?.[1] ?? "「1 つ思い出す」を押すと、くじを引く";
-    $("ogo").disabled = !live.length;
+    $("osay").textContent = s.last ? s.last[0] : may ? "……（まだ思い出していない）" : "……（何も浮かばない）"; $("owhy").textContent = s.last?.[1] ?? "「1 つ思い出す」を押すと、くじを引く";
+    $("ogo").disabled = !may;
   }
   const months = (v) => `${v} 月`, fresh = () => { s.last = null; s.pickNo = null; paint(); };
   controls($("octl"), [{ k: "hour", max: 23, text: (v) => `${v} 時` }, { k: "month", min: 1, max: 12, text: months }, { k: "sky", name: "箱庭の天気", list: [["clear", "はれ"], ["rain", "雨"], ["snow", "雪"]] }, { k: "who", name: "使う人", list: [["alone", "いない"], ["beside", "となりで作業中"]] }, { k: "did", name: "ネムが直前にしたこと", list: [["", "とくにない"], ...did.map((k) => [k, kindName(k)])] }, { k: "week", name: "曜日", list: [["", "ふつうの日"], ["fri", "金曜"], ["sun", "日曜"]] }, { name: "いまのようす", on: { sleepy: "眠い", hungry: "空腹", gacha: "ガチャしたい", cared: "かまわれた", unanswered: "返事がない", cut: "途中で止まった" } }], s, fresh);
   $("ogo").onclick = () => {
     const live = list.filter((x) => !x.fresh).map((x) => ({ ...x, total: x.total + N.past.NOISE * (2 * Math.random() - 1) })).filter((x) => x.total > N.past.PAST_BAR); if (!live.length) { s.last = ["……（ゆらぎで、どれも境に届かなかった）", "もう 1 回引ける"]; return paint(); }
     const top = Math.max(...live.map((x) => x.total)), w = live.map((x) => Math.exp((x.total - top) / N.past.SPREAD)); let r = Math.random() * w.reduce((a, b) => a + b, 0); const e = live[Math.max(w.findIndex((x) => (r -= x) <= 0), 0)].e, quiet = Math.random() < N.past.KEPT_IN || !e.lines.length;
-    (s.uses[e.no] ??= []).push(s.day); s.pickNo = e.no; s.last = [quiet ? "……（思うだけで、口には出さない）" : `「${e.lines[Math.floor(Math.random() * e.lines.length)]}」`, `「${e.about}」を思い出した。${e.tilt.length ? `${N.past.STAYS} 分のあいだ、${e.tilt.map(([k, x]) => `${kindName(k)}を${x > 0 ? "したく" : "したくなく"}なる`).join("、")}。` : ""}`]; tale(D.episodes.indexOf(e)); paint();
+    s.uses[e.no] = [...(s.uses[e.no] ?? []), s.day].slice(-N.past.USES_KEEP); s.pickNo = e.no; s.last = [quiet ? "……（思うだけで、口には出さない）" : `「${e.lines[Math.floor(Math.random() * e.lines.length)]}」`, `「${e.about}」を思い出した。${e.tilt.length ? `${N.past.STAYS} 分のあいだ、${e.tilt.map(([k, x]) => `${kindName(k)}を${x > 0 ? "したく" : "したくなく"}なる`).join("、")}。` : ""}`]; tale(D.episodes.indexOf(e)); paint();
   };
   $("oday").onclick = () => { s.day++; s.last = null; paint(); }; $("ozero").onclick = () => { s.uses = {}; s.day = 0; fresh(); };
   [...$("oshelf").children].forEach((b, i) => { b.onclick = () => tale(i); }); tale(1);
@@ -210,22 +211,25 @@ W.old = { title: "きっかけを変えて、何を思い出すかを見る", le
 /* 人柄と仲（experience/src/personality.rs） */
 const FEEL = ["喜び", "怒り", "悲しみ", "不安", "驚き", "照れ", "達成感", "退屈"], TIE = ["信頼", "親密さ", "尊敬", "安心感", "警戒心", "張り合い", "距離", "冗談の通じやすさ"];
 const SAID = [["praise", "「すごい」"], ["solved", "「一緒に調べたら直った」"], ["promise", "「約束を守ってくれた」"], ["broken_promise", "「約束を破った」"], ["distance", "「少し距離を置きたい」"], ["no_humor", "「冗談はやめて」"], ["humor", "「冗談言っていいよ」"], ["contest", "「勝負しよう」"], ["respect", "「気持ちをわかってくれてありがとう」"]];
+/** 言われたことで動いたあとの気持ちと、機嫌（pleasure） */
+const feelNext = ({ feel, joy }, k) => { const g = +(k === "solved"), p = +(k === "praise"), q = [0.65 * g + 0.2 * p, 0, 0, 0, 0, 0.1 * p, 0.8 * g, 0], next = feel.map((x, i) => x + (1 - x) * q[i]); return { feel: next, joy: clamp(joy + 0.18 * (next[0] - feel[0]) + 0.12 * (next[6] - feel[6]), -1, 1) }; };
+const feelPass = ({ feel, joy }, min) => ({ feel: feel.map((x, i) => (min >= 1440 ? 0 : x * 2 ** (-min / N.persona.HALVES[i]))), joy: joy * 2 ** (-min / (18 * 60)) });
 W.persona = { title: "ことばをかけて、気持ちと関係の動きを見る", lead: "押したことばを、ネムが経験として受け取る。気持ちはすぐ薄れ、関係はほんの少しだけ残る。", run(el) {
-  const zero = () => ({ feel: Array(8).fill(0), tie: [...N.persona.INITIAL], base: [...N.persona.INITIAL], last: "まだ何も言っていない" }); let s = zero();
+  const zero = () => ({ feel: Array(8).fill(0), joy: 0, tie: [...N.persona.INITIAL], base: [...N.persona.INITIAL], last: "まだ何も言っていない" }); let s = zero();
   el.innerHTML = `<h3>言ってみる</h3><div class="seg" id="ps"></div><div class="turn" style="max-width:34em;margin:12px 0 22px"><button type="button" id="p30">30 分たつ</button><button type="button" id="p1d">次の日になる</button><button type="button" id="p0">はじめから</button></div><div class="cols"><div><h3>8 つの気持ち（線をこえると名前が付く）</h3><div class="rows" id="pf"></div></div><div><h3>8 つの関係（線が、はじめの値）</h3><div class="rows" id="pt"></div></div></div><p class="sum" id="psum" aria-live="polite"></p><p class="note">「一緒に調べたら直った」は、本物では 2 つの経験（一緒に調べた・うまくいった）を、確かめてから受け取る。ここではすぐ足している。</p>`;
   const change = (i, k) => { const x = s.tie[i], d = k > 0 ? k * (1 - x) : k * x; s.tie[i] = Math.round(clamp(x + d, s.base[i] - 0.1, s.base[i] + 0.1) * 1000) / 1000; };
   function paint() {
     $("pf").innerHTML = FEEL.map((n, i) => row(n, `${N.persona.HALVES[i]} 分で半分`, [[0, s.feel[i], s.feel[i] >= 0.25 ? "" : "un"]], 0.25, s.feel[i].toFixed(2))).join("");
     $("pt").innerHTML = TIE.map((n, i) => { const a = N.persona.INITIAL[i], b = s.tie[i]; return row(n, "", [[0, Math.min(a, b), "more"], [Math.min(a, b), Math.abs(b - a)]], a, b.toFixed(2)); }).join("");
-    const top = s.feel.indexOf(Math.max(...s.feel)), notes = [...(s.feel[top] >= 0.25 ? [`気分：${FEEL[top]}が${s.feel[top] >= 0.5 ? "強い" : "少しある"}`] : []), ...D.says.flatMap((x, i) => { const d = s.tie[i] - N.persona.INITIAL[i]; return d >= 0.03 ? [x[0]] : d <= -0.03 ? [x[1]] : []; })];
+    const top = s.feel.indexOf(Math.max(...s.feel)), notes = [...(s.feel[top] >= 0.25 ? [`気分：${FEEL[top]}が${s.feel[top] >= 0.5 ? "強い" : "少しある"}`] : s.joy >= 0.03 ? ["気分：なんとなく機嫌がいい"] : []), ...D.says.flatMap((x, i) => { const d = s.tie[i] - N.persona.INITIAL[i]; return d >= 0.03 ? [x[0]] : d <= -0.03 ? [x[1]] : []; })];
     $("psum").innerHTML = `${s.last}。<br><b>返事を書く AI に渡るメモ</b>：${notes.length ? notes.join("。") : "なし（ふだんどおりなので渡さない）"}`;
   }
   buttons($("ps"), SAID, (k) => {
-    const [g, p] = [k === "solved" ? 1 : 0, k === "praise" ? 1 : 0], q = [0.65 * g + 0.2 * p, 0, 0, 0, 0, 0.1 * p, 0.8 * g, 0]; s.feel = s.feel.map((x, i) => x + (1 - x) * q[i]);
+    Object.assign(s, feelNext(s, k));
     for (const [i, x] of D.ties[k === "solved" ? "pair" : k] ?? []) change(i, x); s.last = `${SAID.find((x) => x[0] === k)[1]}と言った`; paint();
   });
-  const pass = (min, t) => { s.feel = s.feel.map((x, i) => (min >= 1440 ? 0 : x * 2 ** (-min / N.persona.HALVES[i]))); s.last = t; };
-  $("p30").onclick = () => { pass(30, "30 分たった"); paint(); }; $("p1d").onclick = () => { pass(1440, "次の日になった。気持ちは消え、関係は残る"); s.base = [...s.tie]; paint(); }; $("p0").onclick = () => { s = zero(); paint(); }; $("ps").querySelector("[data-k=solved]").click();
+  const pass = (min, t) => { Object.assign(s, feelPass(s, min)); s.last = t; };
+  $("p30").onclick = () => { pass(30, "30 分たった"); paint(); }; $("p1d").onclick = () => { pass(1440, "次の日になった。8 つの気持ちは消え、関係と、少しの機嫌は残る"); s.base = [...s.tie]; paint(); }; $("p0").onclick = () => { s = zero(); paint(); }; $("ps").querySelector("[data-k=solved]").click();
 } };
 
 /* 気分（mood.rs の feel・pass） */
@@ -250,7 +254,7 @@ W.mood = { title: "同じことをくり返すと、慣れていく", lead: "ボ
 /* 足りなさ（core.rs の lacks・pass） */
 W.need = { title: "したあと、足りなさがもどるまで", lead: "することを選んで、時間を進める。減った分が、それぞれの速さで戻ってくる。", run(el) {
   const s = { kind: "walk", min: 0 }, BASE = { Body: 0.7, Company: 0.6, Curiosity: 0.65 }; el.innerHTML = `<div class="cols"><div id="nc"></div><div><h3>足りなさ（縦の線が、する前）</h3><div class="rows" id="nr"></div></div></div><p class="note">箱庭からもらう 6 つは、本当は暮らしに合わせて増え続ける。ここでは、する前を 0.5 にそろえた。「静かにしたい」は、ふだんは 0 で、かまわれすぎたときや沈んだときに増える。ここでは 0.3 とした。</p>`;
-  controls($("nc"), [{ k: "min", max: 180, step: 5, text: (v) => (v ? `${v} 分あと` : "したすぐあと") }, { k: "kind", name: "したこと", list: D.kinds.filter((k) => k.id !== "remember").map((k) => [k.id, k.name]) }], s, () => {
+  controls($("nc"), [{ k: "min", max: 180, step: 5, text: (v) => (v ? `${v} 分あと` : "したすぐあと") }, { k: "kind", name: "したこと", list: D.kinds.filter((k) => k.id !== "remember").map((k) => [k.id, k.id === "call" ? "声をかけて、応えてもらう" : k.name]) }], s, () => {
     const k = D.kinds.find((x) => x.id === s.kind); $("nr").innerHTML = D.needs.map((n, i) => { const base = BASE[n.key] ?? (n.key === "Quiet" ? 0.3 : 0.5), cut = (k.eases.find((e) => e[0] === i)?.[1] ?? 0) * (k.no ? N.core.ONLY_SAID : 1), v = Math.max(base - cut * Math.exp(-s.min / n.back), 0); return row(n.name, i < 6 ? "箱庭から" : `${n.back} 分で 6 割もどる`, [[0, v, cut ? "" : "un"]], base, v.toFixed(2)); }).join("");
   });
 } };
@@ -288,11 +292,13 @@ W.hear = { title: "話しかけられたと思うかの点数", lead: "いまの
 } };
 
 /* 会話のメモ（talk/mod.rs の Question） */
+/** 返事のあとの、質問の状態（talk/mod.rs の answer）。答えてもらったことは戻さず、待っていないときの相づちは数えない */
+const talkNext = (state, k) => (k === "yes" ? "Yes" : k === "no" ? "Refused" : k === "later" ? (state === "Yes" ? state : "Later") : k === "out" ? (state === "Yes" ? state : "Open") : k === "how" && state === "Waiting" ? "Partly" : state);
 W.talk = { title: "聞いたことが、どう片づくか", lead: "ネムが「発表、どうだった？」と聞いたあとの返事を選ぶ。返事で、質問の状態と、次に聞いてよいときが変わる。", run(el) {
-  const S = { Waiting: ["答えを待つ", "12 時間は聞き直さない"], Partly: ["少し聞けた", "6 時間は聞かない"], Later: ["まだ分からない", "6 時間は聞かない"], Yes: ["答えてもらった", "もう聞かない"], Refused: ["話したくない", "最大 60 日、自分から出さない"], Open: ["また聞ける", "いつ聞いてもよい"] }, R = { yes: ["「うまくいった」", "Yes"], how: ["「いい感じの空気だった」", "Partly"], later: ["「まだ結果出てない」", "Later"], no: ["「その話はしたくない」", "Refused"], other: ["「それよりお腹すいた」", "Waiting"], out: ["「結果出たよ」", "Open"], none: ["何も言わない", "Waiting"] }; let s = { state: "Waiting", times: 1, text: "ネムがたずねたところ" };
-  el.innerHTML = `<div class="states" id="ts"></div><div class="cols"><div><h3>あなたの返事</h3><div class="seg" id="tr"></div></div><div><p class="say" aria-live="polite" style="margin:0"><b id="tt"></b><span id="tw"></span></p></div></div><p class="note">返事は、決まったことばの一覧と見比べて分ける。ここの返事は、それぞれの例。</p>`;
+  const S = { Waiting: ["答えを待つ", "12 時間は聞き直さない"], Partly: ["少し聞けた", "6 時間は聞かない"], Later: ["まだ分からない", "6 時間は聞かない"], Yes: ["答えてもらった", "7 日は聞かない"], Refused: ["話したくない", "最大 60 日、自分から出さない"], Open: ["また聞ける", "いつ聞いてもよい"] }, R = { yes: ["「うまくいった」", "Yes"], how: ["「いろいろあったよ」", "Partly"], later: ["「まだ結果出てない」", "Later"], no: ["「その話はしたくない」", "Refused"], other: ["「それよりラーメン食べたい」", "Waiting"], out: ["「結果出たよ」", "Open"], none: ["何も言わない", "Waiting"] }; let s = { state: "Waiting", times: 1, text: "ネムがたずねたところ" };
+  el.innerHTML = `<div class="states" id="ts"></div><div class="cols"><div><h3>あなたの返事</h3><div class="seg" id="tr"></div></div><div><p class="say" aria-live="polite" style="margin:0"><b id="tt"></b><span id="tw"></span></p></div></div><p class="note">返事は、決まったことばの一覧と見比べて分ける。ここの返事は、それぞれの例。答えてもらった記録は 7 日で消える。食事のことは 4 時間、体調や予定は次の日になれば、また聞ける。</p>`;
   const paint = () => { $("ts").innerHTML = Object.entries(S).map(([k, v]) => `<div class="${k === s.state ? "now" : ""}"><b>${v[0]}</b>${k === "Waiting" && s.times > 1 ? "3 日は聞き直さない" : v[1]}</div>`).join(""); $("tt").textContent = S[s.state][0]; $("tw").textContent = s.text; };
-  buttons($("tr"), [...Object.entries(R).map(([k, v]) => [k, v[0]]), ["again", "（時間がたって、もう 1 回聞く）"]], (k) => { if (k === "again") s = ["Yes", "Refused"].includes(s.state) ? { ...s, text: "この話は、もう自分からは聞かない" } : { state: "Waiting", times: s.state === "Waiting" ? s.times + 1 : 1, text: s.state === "Waiting" ? "2 回続けて返事がないので、次は 3 日あける" : "もう一度たずねたところ" }; else s = { state: R[k][1], times: s.times, text: { yes: "答えてもらったので、質問を閉じる", how: "結果までは分からなかったので、少し待つ", later: "まだ分からないと言われたので、時間をあける", no: "あなたが自分でこの話を出すまで、触れない", other: "ほかの話が返ってきたので、答えとは数えない", out: "分かるようになったので、聞いてよい", none: "追いかけずに待つ" }[k] }; paint(); }); paint();
+  buttons($("tr"), [...Object.entries(R).map(([k, v]) => [k, v[0]]), ["again", "（時間がたって、もう 1 回聞く）"]], (k) => { if (k === "again") s = ["Yes", "Refused"].includes(s.state) ? { ...s, text: "この話は、しばらく自分からは聞かない" } : { state: "Waiting", times: s.state === "Waiting" ? s.times + 1 : 1, text: s.state === "Waiting" ? "2 回続けて返事がないので、次は 3 日あける" : "もう一度たずねたところ" }; else if (talkNext(s.state, k) === s.state && k !== "none" && R[k][1] !== s.state) s = { ...s, text: "いまの状態は変わらない" }; else if (k === "none" && s.state !== "Waiting") s = { ...s, text: "何も言わないので、変わらない" }; else s = { state: talkNext(s.state, k), times: s.times, text: { yes: "答えてもらったので、質問を閉じる", how: "結果までは分からなかったので、少し待つ", later: "まだ分からないと言われたので、時間をあける", no: "あなたが自分でこの話を出すまで、触れない", other: "ほかの話が返ってきたので、答えとは数えない", out: "分かるようになったので、聞いてよい", none: "追いかけずに待つ" }[k] }; paint(); }); paint();
 } };
 
 /* 日記と長期記憶（memory/search.rs） */
@@ -315,7 +321,7 @@ W.life = { title: "次に何をするかの選び方", lead: "欲求を動かす
   const s = { d: 60, h: 40, z: 45, a: 40, g: 55, v: 50, hour: 23, now: "shorts" }, A = [["sleep", "寝る"], ["shorts", "ショートを見る"], ["gacha", "ガチャを回す"], ["fight", "レスバする"], ["dev", "開発する"], ["anime", "アニメを見る"], ["laze", "だらだらする"]]; el.innerHTML = `<div class="cols"><div id="lc"></div><div><h3>点数</h3><div class="rows" id="lr"></div><p class="sum" id="ls" aria-live="polite"></p></div></div>`;
   controls($("lc"), [{ k: "hour", max: 23, text: (v) => `${v} 時` }, ...[["z", "眠気"], ["d", "刺激がほしい"], ["g", "ガチャ"], ["a", "認められたい"], ["v", "作りたい"], ["h", "空腹"]].map(([k, n]) => ({ k, max: 100, text: (v) => `${n} ${v}` })), { k: "now", name: "いましていること", list: A }], s, () => {
     const h = s.hour, night = h >= 1 && h <= 2 ? 0.9 : h >= 3 && h <= 9 ? 1.6 : h >= 10 && h <= 13 ? 1 : h >= 14 ? 0.2 : 0.6, raw = { sleep: s.z > (h >= 1 && h < 10 ? 55 : 75) ? s.z * night : 0, shorts: s.d * 1.3, gacha: s.g > 50 ? s.g : 0, fight: s.a, dev: s.v * 1.1 * (h >= 4 && h < 22 ? 1 : 1.3), anime: s.d * 0.8, laze: 25 }, list = A.map(([k, n]) => ({ k, n, v: raw[k] * (k === s.now ? 0.5 : 1) })).sort((a, b) => b.v - a.v), can = list.filter((x) => x.v + 15 >= list[0].v);
-    $("lr").innerHTML = list.map((x) => row(x.n, x.k === s.now ? "いまの続きなので半分" : "", [[0, x.v / 170], [x.v / 170, 15 / 170, "more"]], null, Math.round(x.v))).join(""); $("ls").innerHTML = `<b>${can.length === 1 ? `次は「${can[0].n}」` : `次は${can.map((x) => `「${x.n}」`).join("か")}`}</b>${s.h > 65 ? "<br>空腹が 65 をこえているので、並行して Uber を頼む。" : ""}`;
+    $("lr").innerHTML = list.map((x) => row(x.n, x.k === s.now ? "いまの続きなので半分" : "", [[0, x.v / 170], [x.v / 170, 15 / 170, "more"]], null, Math.round(x.v))).join(""); $("ls").innerHTML = `<b>${can.length === 1 ? `次は「${can[0].n}」` : `次は${can.map((x) => `「${x.n}」`).join("か")}`}</b>${s.h > 65 && s.now !== "sleep" ? "<br>空腹が 65 をこえているので、並行して Uber を頼む。" : ""}`;
   });
 } };
 
@@ -332,7 +338,7 @@ function show() {
   top();
 }
 return {
-  get part() { return st.inside ?? ""; }, get name() { return st.inside ? P[st.inside].name : ""; },
+  get part() { return st.inside ?? ""; }, calc: { home, toneOf, strain, power, feelNext, feelPass, talkNext }, get name() { return st.inside ? P[st.inside].name : ""; },
   open(part = "") { st.inside = deep(part) ? part : null; st.sel = null; show(); }, resize: () => { if (!st.inside) draw(); },
 };
 };

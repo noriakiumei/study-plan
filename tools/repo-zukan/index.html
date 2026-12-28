@@ -553,7 +553,9 @@ function panel() {
   if (n && getComputedStyle(box).position === "fixed") { const b = dom.get(n.id)?.getBoundingClientRect(); if (b?.width) scrollBy({ top: b.top + b.height / 2 - innerHeight * 0.24, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); }
 }
 const slug = () => (inBrain() ? `${BRAIN}${brain.part ? `-${brain.part}` : ""}` : `${st.view}-${st.scope.toLowerCase()}`);
-const mind = () => { document.title = `ネムの脳図鑑${brain.name ? `：${brain.name}` : ""}`; if (location.hash.slice(1) !== slug()) history.pushState(null, "", `#${slug()}`); };
+/** 直接のリンクや「戻る」で来たときは true。履歴を足すと、前のページへ戻れなくなるため */
+let routed = false;
+const mind = () => { document.title = `ネムの脳図鑑${brain.name ? `：${brain.name}` : ""}`; if (location.hash.slice(1) !== slug()) history[routed ? "replaceState" : "pushState"](null, "", `#${slug()}`); };
 function refresh(move = true) {
   press("views", VIEWS, "view"); press("scopes", { all: "全体", ...Object.fromEntries(data.repos.map((r) => [r.key, r.key])), ...(data.brain ? { [BRAIN]: "ネムの脳" } : {}) }, "scope", repoKey(), (k) => { if (k === BRAIN) brain.open(); go(k); }); press("colors", COLORS, "color"); press("sizes", { ...SIZES, ...(inArea() ? { files: "行の数" } : {}) }, "size");
   // せまい画面で横に流れる列は、選んだものが見える所まで動かす
@@ -566,7 +568,7 @@ function refresh(move = true) {
   // 範囲をしぼったら「grad-exam図鑑」のように、そのリポジトリの図鑑として呼び分ける
   $("name").textContent = document.title = st.scope === "all" ? "リポジトリ図鑑" : `${repoKey()}図鑑${inArea() ? `：${here().name}` : ""}`;
   key(); panel(); draw(move);
-  try { if (location.hash.slice(1) !== slug()) history.replaceState(null, "", `#${slug()}`); localStorage.setItem("repo-zukan", JSON.stringify({ color: st.color, size: st.size })); } catch {}
+  try { if (location.hash.slice(1) !== slug()) history[!routed && location.hash.startsWith(`#${BRAIN}`) ? "pushState" : "replaceState"](null, "", `#${slug()}`); localStorage.setItem("repo-zukan", JSON.stringify({ color: st.color, size: st.size })); } catch {}
 }
 function route() { const [v, ...s] = location.hash.slice(1).split("-"), scope = s.join("-"); if (v === BRAIN && brain) { st.scope = BRAIN; $("brain").hidden = false; return brain.open(scope); } if (VIEWS[v]) st.view = v; const hit = [...nodes.values()].find((n) => (n.type === "repo" || (n.type === "area" && !n.part && n.raw.files)) && n.id.toLowerCase() === scope); st.scope = hit?.id ?? "all"; if (inArea()) openArea(); }
 async function start() {
@@ -575,9 +577,9 @@ async function start() {
   makeNodes(); if (data.brain) brain = makeBrain($("brain"), data.brain, mind); route();
   const built = new Date(data.builtAt), days = (Date.now() - built) / DAY; $("fresh").textContent = `${built.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })} に GitHub から読んだ状態${days > 2 ? `（${Math.floor(days)} 日前。更新が止まっているかもしれない）` : ""}`; $("fresh").classList.toggle("old", days > 2);
   await Promise.race([document.fonts?.load('700 14px "LINE Seed JP"', "図鑑").catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
-  refresh(false);
+  routed = true; refresh(false); routed = false;
   let w = $("wide").clientWidth; const size = new ResizeObserver(() => { const v = $("wide").clientWidth; if (v !== w) { w = v; draw(false); } }); size.observe($("wide")); if (brain) new ResizeObserver(() => brain.resize()).observe($("brain"));
-  addEventListener("hashchange", () => { if (location.hash.slice(1) !== slug()) { route(); st.sel = st.only = null; refresh(); } });
+  addEventListener("hashchange", () => { if (location.hash.slice(1) !== slug()) { routed = true; route(); st.sel = st.only = null; refresh(); routed = false; } });
 }
 start();
 }

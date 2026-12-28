@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { runInNewContext } from "node:vm";
 import test from "node:test";
 import { areaOf, behindOf, build, checkEdges, gapsOf, insideRepo, kindOf, leavesOf, openRepo, parseLog, systemGaps } from "../../repo-zukan/collect.mjs";
 import { brainOf, literal, numbers, tiesOf, written } from "../../repo-zukan/brain.mjs";
@@ -156,7 +157,7 @@ test("systems.json：部品の置き場所と、線の種類・両はし・根�
 
 test("ネムの脳：Rust の値と数を読む。試験の中の数は使わない", () => {
   assert.deepEqual(literal('&[Did("a, (b)"), Rain, Hours(1, 2.)] // 注'), [["Did", "a, (b)"], ["Rain"], ["Hours", 1, 2]]);
-  assert.deepEqual(numbers('pub const A: f64 = 2.5;\nconst B: i64 = 60 * 24;\nconst H: [f64; 2] = [1.0, 0.5];\n#[cfg(test)]\nmod t {\n    const A: f64 = 9.0;\n}\n'), { H: [1, 0.5], A: 2.5, B: 1440 });
+  assert.deepEqual(numbers('pub const A: f64 = 2.5;\nconst B: i64 = 60 * 24;\nconst H: [f64; 2] = [1.0, 0.5];\n#[cfg(test)]\nmod t {\n    const A: f64 = 9.0;\n    const H: [f64; 2] = [8.0, 8.0];\n}\n'), { H: [1, 0.5], A: 2.5, B: 1440 });
   assert.deepEqual(tiesOf('            "pair" => { self.change(0, 0.02); self.change(6, -0.1); }\n'), { pair: [[0, 0.02], [6, -0.1]] });
 });
 
@@ -181,4 +182,28 @@ test("brain.json：部品・つながり・場面・まだない部分がそろ�
   for (const [k, p] of Object.entries(parts)) { assert.ok(p.out || p.at, `${k} の場所`); if (p.missing) assert.ok(missing[k]?.does.length, k); else assert.ok(p.role, k); for (const s of p.steps ?? []) assert.ok(s.file && s.proof, `${k}：${s.title} の根拠`); }
   for (const [a, b] of edges) assert.ok(parts[a] && parts[b], `${a} → ${b}`);
   for (const s of Object.values(scenes)) for (const t of s.steps) { assert.ok(t.flows.length || parts[t.at], t.title); for (const [a, b] of t.flows) assert.ok(pairs.has(`${a}>${b}`), `場面「${t.title}」の ${a} → ${b} が、つながりにない`); }
+});
+
+test("ネムの脳：コードの書き方が変わって読めなくても止まらず、知らせる", () => {
+  const code = { "app/src-tauri/src/will/kinds.rs": '    Kind {\n        id: "a",\n        title: "欄の名前が変わった",\n    },\n', "app/src-tauri/src/will/episodes.rs": "    Episode {\n        no: one(,\n    },\n", "app/src-tauri/src/will/mood.rs": "const STIR: [(f64, f64); 1] = [(oops, 1)];\n" };
+  const { data, gaps } = brainOf((p) => code[p] ?? null);
+  assert.deepEqual([data.kinds, data.episodes, data.broken], [[], [], true]);
+  for (const k of ["kinds", "episodes", "STIR"]) assert.ok(gaps.some((g) => g.what.includes(k)), k);
+});
+
+/** 画面の計算。元の Rust の式から手で出した答えと比べる */
+const brainJs = readFileSync(new URL("../../repo-zukan/brain.js", import.meta.url), "utf8");
+test("ネムの脳：画面の計算が、Rust の答えと同じ", () => {
+  const D = { ...written(), nums: { persona: { HALVES: [30, 12, 60, 40, 2, 10, 90, 25], INITIAL: [] }, mood: { STIR: [[0, 0.2], [3, 0.1], [6, -0.2], [11, -0.2], [16, 0], [21, 0.2], [24, 0.2]] } }, episodes: [] };
+  const { feelNext, feelPass, talkNext, home, toneOf } = runInNewContext(`${brainJs}\nmakeBrain`, {})(null, D, () => {}).calc, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} と ${b}`), zero = { feel: Array(8).fill(0), joy: 0 };
+  near(feelNext(zero, "praise").joy, 0.036); // 0.18 × 0.2。0.03 以上なので「なんとなく機嫌がいい」が渡る
+  const solved = feelNext(zero, "solved"); near(solved.joy, 0.18 * 0.65 + 0.12 * 0.8); near(feelPass(solved, 30).feel[0], 0.325); near(feelPass(solved, 1440).feel[0], 0); near(feelPass(solved, 1080).joy, 0.1065);
+  near(home(13.5), -0.1); assert.deepEqual([toneOf(0.3, 0.1, 12), toneOf(0.3, 0, 12), toneOf(-0.3, 0, 12), toneOf(0, -0.1, 8), toneOf(0, 0, 12)], ["Happy", "Calm", "Low", "Dull", "Usual"]);
+  // 答えてもらったことは、あとの「まだ」や無言で戻らない
+  assert.deepEqual([["Waiting", "how"], ["Waiting", "other"], ["Waiting", "later"], ["Later", "out"], ["Yes", "later"], ["Yes", "out"], ["Refused", "none"], ["Later", "how"]].map(([s, k]) => talkNext(s, k)), ["Partly", "Waiting", "Later", "Open", "Yes", "Yes", "Refused", "Later"]);
+});
+
+test("brain.js が使う数は、消えたら知らせる一覧（uses）に入っている", () => {
+  const { uses } = written();
+  for (const [, k, n] of brainJs.matchAll(/\bN\.(\w+)\.([A-Z]\w*)/g)) assert.ok(uses[k]?.includes(n), `${k} の ${n} を brain.json の uses に足す`);
 });
