@@ -147,7 +147,9 @@ test("AI の権限を広げる設定がない", () => {
   assert.equal(git(["ls-files", ".mcp.json", "**/.mcp.json", ".codex/config.toml"], { cwd: top }), "", "外のサービスの道具は、リポジトリに置かない（WORKFLOW.md の「守りの仕組み」）");
   // 大事な案は別の AI に見せる：決まりと見直しの手順から呼ばれ、事実の確認には使わない。係は読むだけ
   for (const f of ["AGENTS.md", ".claude/skills/plan-review/SKILL.md"]) assert.match(read(f), /plan-critic/, f);
-  assert.match(read(".claude/skills/plan-critic/SKILL.md"), /- 使わない：事実を調べる.*採用が決まった案の反映/);
+  assert.match(read(".claude/skills/plan-review/SKILL.md"), /方針や計画を大きく変える/);
+  const critic = read(".claude/skills/plan-critic/SKILL.md");
+  for (const re of [/- 使わない：事実を調べる.*採用が決まった案の反映.*小さな直し/, /「大」の指摘を退けたときは、係の言葉のまま載せる/, /採用されるまで反映しない/]) assert.match(critic, re);
   assert.match(read(".claude/agents/plan-critic.md"), /^tools: Read, Grep, Glob$/m);
   // 決まりの側に、自分の権限を広げないことが書いてある
   assert.match(section(read("AGENTS.md"), "してはいけないこと"), /自分の権限を広げない/);
