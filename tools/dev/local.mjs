@@ -56,7 +56,7 @@ export const CRITICAL = [[/^tools\/discord\/(discord\.mjs|channels\.json)$|^\.gi
 /** start が最後に出す案内（なければ空） */
 export const GUIDE = "";
 /** .claude/skills/ だけに置く Skill（正本を .agents/skills/ に置かないもの） */
-export const CLAUDE_ONLY_SKILLS = ["plan-review"];
+export const CLAUDE_ONLY_SKILLS = ["plan-review", "plan-brief"];
 /** 読むだけにする GitHub の持ち主 */
 export const TEAM_OWNERS = ["OyasumiDopaTec", "p2hacks2026"];
 /** このリポジトリだけの操作：名前 → { help, run } */
