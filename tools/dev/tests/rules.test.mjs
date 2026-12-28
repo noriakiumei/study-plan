@@ -140,16 +140,15 @@ test("AI の権限を広げる設定がない", () => {
   assert.ok(claude.hooks.PreToolUse.some((g) => /Bash/.test(g.matcher) && /PowerShell/.test(g.matcher) && /mcp__/.test(g.matcher) && /Edit\|Write/.test(g.matcher)), "Claude Code の PreToolUse は Bash・PowerShell・書き換え・mcp__ を見る");
   assert.ok(codex.hooks.PreToolUse.some((g) => g.matcher === ".*"), "Codex の PreToolUse はすべてを見る");
   const tracked = git(["ls-files", ".claude", ".codex", ".agents"], { cwd: top }).split("\n").filter(Boolean);
-  const known = /^(\.claude\/settings\.json|\.codex\/hooks\.json|\.(agents|claude)\/skills\/lab-[a-z]+\/SKILL\.md|\.claude\/agents\/lab-[a-z]+\.md|\.codex\/agents\/lab-[a-z]+\.toml|\.claude\/(agents\/(fact-checker|idea-firm|idea-wide)|skills\/(plan-(review|brief)|two-minds)\/SKILL)\.md)$/;
+  const known = /^(\.claude\/settings\.json|\.codex\/hooks\.json|\.(agents|claude)\/skills\/lab-[a-z]+\/SKILL\.md|\.claude\/agents\/lab-[a-z]+\.md|\.codex\/agents\/lab-[a-z]+\.toml|\.claude\/(agents\/(fact-checker|plan-critic)|skills\/plan-(review|brief|critic)\/SKILL)\.md)$/;
   assert.deepEqual(tracked.filter((f) => !known.test(f)), [], "人ごとの設定（settings.local.json など）を入れない");
   // Skill と係の定義から、道具の許可を広げない・外のサービスを足さない
   for (const f of tracked.filter((f) => /\.(md|toml)$/.test(f))) assert.doesNotMatch(read(f), /^(allowed-tools|permissionMode|mcpServers|hooks|sandbox_mode|approval_policy|mcp_servers)\b/m, f);
   assert.equal(git(["ls-files", ".mcp.json", "**/.mcp.json", ".codex/config.toml"], { cwd: top }), "", "外のサービスの道具は、リポジトリに置かない（WORKFLOW.md の「守りの仕組み」）");
-  // 案は2体で考える：決まりと見直しの手順から呼ばれ、事実の確認には使わない
-  for (const f of ["AGENTS.md", ".claude/skills/plan-review/SKILL.md"]) assert.match(read(f), /two-minds/, f);
-  assert.match(read(".claude/skills/two-minds/SKILL.md"), /- 使わない：事実を調べる.*採用が決まった案の反映/);
-  // 案を出す係は、読むだけ
-  for (const n of ["idea-firm", "idea-wide"]) assert.match(read(`.claude/agents/${n}.md`), /^tools: Read, Grep, Glob$/m, n);
+  // 大事な案は別の AI に見せる：決まりと見直しの手順から呼ばれ、事実の確認には使わない。係は読むだけ
+  for (const f of ["AGENTS.md", ".claude/skills/plan-review/SKILL.md"]) assert.match(read(f), /plan-critic/, f);
+  assert.match(read(".claude/skills/plan-critic/SKILL.md"), /- 使わない：事実を調べる.*採用が決まった案の反映/);
+  assert.match(read(".claude/agents/plan-critic.md"), /^tools: Read, Grep, Glob$/m);
   // 決まりの側に、自分の権限を広げないことが書いてある
   assert.match(section(read("AGENTS.md"), "してはいけないこと"), /自分の権限を広げない/);
   assert.match(section(read("docs/development/WORKFLOW.md"), "権限"), /承認は、本人が書いた言葉だけ/);
