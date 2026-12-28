@@ -1,0 +1,515 @@
+{
+  "about": "ネムの脳は、小さな部品の集まり。覚える・感じる・したくなるは、ほとんどをこの PC の中で計算し、返事の文を書くところだけ、外の AI に頼んでいる。",
+  "design": "https://claude.ai/artifact/CmT1xoyDpC4deyMuHzitwh",
+  "parts": {
+    "talk": {
+      "name": "会話のメモ",
+      "short": "いまの話の流れ",
+      "at": [17,37],
+      "shift": -2.6,
+      "color": "mem",
+      "role": "いま何を話していて、何を聞き、何と答えてもらったかを覚えておく。",
+      "example": "「もう聞いた」「話したくないと言われた」を覚えていて、同じことを聞き直さない。気持ちが重そうなときは、ネムのはしゃいだ動きも止まる。",
+      "likeness": "作業中のことを少しだけ頭に置いておく働き（ワーキングメモリ）。",
+      "limit": "決まったことばの一覧で読むので、言い回しが違うと「分からない」になる。",
+      "files": ["talk/mod.rs","talk/judge.rs","talk/words.rs"],
+      "steps": [
+        {"title":"何の話かを決める","text":"言ったことばから話題を取り出す。なければ、いま答えを待っている質問、その次にいまの話題とみなす。","file":"talk/mod.rs","proof":"何の話か：言ったことば"},
+        {"title":"断られたかを見る","text":"「話したくない」と言われた話題は、最大 60 日、自分から出さない。「ほっといて」なら 3 時間、話しかけない。","file":"talk/mod.rs","proof":"Some(Refusal::Alone)"},
+        {"title":"気持ちを推しはかる","text":"ことばから、つらそう・うれしそうを読む。90 分で半分に弱まる。","file":"talk/mod.rs","proof":"const FADE: f64 = 90.0"},
+        {"title":"質問の状態を進める","text":"ネムが聞いたことを 1 つずつ覚え、答えてもらったら閉じる。「まだ」なら 6 時間、返事がなければ 12 時間は聞かない。","file":"talk/mod.rs","proof":"Some(Duration::hours(12))"},
+        {"title":"自分から言う前に確かめる","text":"言う・あとにする・やめるのどれかを決める。もう言ったこと、答えてもらったこと、話が先に進んだことは、やめる。","file":"talk/judge.rs","proof":"その話は、もう先に進んだ"}
+      ]
+    },
+    "will": {
+      "name": "意思",
+      "short": "したいことを 1 つ選ぶ",
+      "at": [30,17],
+      "color": "feel",
+      "role": "「〇〇しようかな」「〇〇したい」「〇〇やろう」を、自分で 1 つ決める。",
+      "example": "体が固まり、まわりも気になってくると「なんか見に行きたい」と言って歩き出す。理由も一緒に残る。",
+      "likeness": "いくつかの候補から、することを選ぶ働き（前頭葉など）。",
+      "limit": "ガチャ・レスバ・コードを書く・食べる・エナドリ・ゲーム・アニメは、思うだけで体の動きがない。",
+      "files": ["will/core.rs","will/kinds.rs","will/ways.rs","will/log.rs"],
+      "steps": [
+        {"title":"したら楽になる分を計算する","text":"20 個のしたいことそれぞれに、したあと足りなさがどれだけ減るかを出す。大きい足りなさほど、強く効く。","file":"will/core.rs","proof":"strain(lacks) - strain(&after)"},
+        {"title":"場面に合わなければ下げる","text":"となりで作業中なら、大きく動くことは 35% に。夜中の 1〜7 時も下げる。まだ動きがないことは 70% にする。","file":"will/core.rs","proof":"relief *= 0.35"},
+        {"title":"記憶・人柄・癖・好みで傾ける","text":"それぞれが何割か増減する。足りなさがなければ、傾けても 0 のまま。","file":"will/core.rs","proof":"own * (1.0 + (past + hunch"},
+        {"title":"飽きとめんどうさを引く","text":"したばかりのことは、したくなくなる。眠いほど、めんどうに感じる。","file":"will/core.rs","proof":"0.85 * self.bored"},
+        {"title":"したさがたまるのを待つ","text":"強いしたさほど、早くたまる。もれるので、弱いしたさはずっと届かない。1 つが線をこえたら、それに決まる。","file":"will/core.rs","proof":"PUSH * want * seconds"},
+        {"title":"ことばと理由を付ける","text":"足りなさの強さで「しようかな」「したい」「やろう」を分ける。言う理由は、自分で気づいている分だけ。","file":"will/core.rs","proof":"ネムが言う理由と、本当の原因"}
+      ]
+    },
+    "persona": {
+      "name": "人柄と仲",
+      "short": "好み・関係・性格",
+      "at": [51,12],
+      "color": "self",
+      "role": "あなたとの経験から、気持ち・関係・好みを計算して、話し方に出す。",
+      "example": "ほめられると「喜び」が動き、約束を守ると「信頼」が上がる。大きく動いたものだけが、次の返事の調子に出る。性格のつまみ（毒舌・甘えなど）もここで効く。",
+      "likeness": "人との関係や、自分らしさを扱う働き。",
+      "limit": "「覚えて」やほめことばなど、短く決まった言い方しか、経験として受け取れない。",
+      "files": ["persona/mod.rs","persona/signals.rs","dials.rs","chat/nemu-character.md"],
+      "steps": [
+        {"title":"短く決まった言い方だけ受け取る","text":"「助かった」「さすが」「約束を守ってくれた」など、一覧にあることばだけを経験にする。40 字より長い文は受け取らない。","file":"persona/signals.rs","proof":"const CLAUSE_CHARS: usize = 40"},
+        {"title":"8 つの気持ちが動く","text":"ほめられると喜びが少し、うまくいくと喜びと達成感が大きく動く。気持ちごとに、薄れる速さが違う（驚きは 2 分、達成感は 90 分で半分）。","file":"app/src-tauri/experience/src/personality.rs","proof":"const HALVES: [f64; 8]"},
+        {"title":"8 つの関係の軸が、少しだけ動く","text":"信頼・親密さなど。端に近いほど動きにくく、1 日に 0.1 まで。","file":"app/src-tauri/experience/src/personality.rs","proof":"self.base[i] - 0.1"},
+        {"title":"思い出すことを選ぶ","text":"言われたことばから手がかりを取り、覚えている好みや頼みごとを探す。","file":"persona/mod.rs","proof":"signals::terms(text)"},
+        {"title":"短いメモにして AI へ渡す","text":"いつもと違うところだけを書く。ふだんどおりなら、何も渡さない。","file":"persona/mod.rs","proof":"fn inner_text("}
+      ]
+    },
+    "old": {
+      "name": "昔の記憶",
+      "short": "50 話と毎日の出来事",
+      "at": [71,17],
+      "color": "mem",
+      "role": "昔の話と毎日の出来事が、きっかけで 1 つずつ浮かぶ。",
+      "example": "雨・夜ふけ・ひとりでいるとき・直前にしたことなどがきっかけになる。毎日の出来事は、思い出さないと薄れて忘れる。",
+      "likeness": "出来事を思い出す働き（海馬など）。",
+      "limit": "したいことを傾けるのは 35% まで。思い出しただけでは、体は動かない。",
+      "files": ["will/past.rs","will/episodes.rs"],
+      "steps": [
+        {"title":"いまの様子を集める","text":"時刻・季節・天気・曜日・となりにいるか・直前にしたことなど 19 種類のきっかけと見比べる。","file":"will/past.rs","proof":"いま当てはまる組のうち、いちばん強いもの"},
+        {"title":"きっかけの強さを出す","text":"ほかの話にも多いきっかけほど弱い。14 話が使う「夜」だけでは 0 になり、1 話しか使わない「途中で止まった」は強い。","file":"will/past.rs","proof":"2.0 - (fan as f64).ln()"},
+        {"title":"思い出しやすさを足す","text":"思い出すほど残り、使わないと薄れる。浮かんだばかりの話は引く。","file":"will/past.rs","proof":"traces(now, self.uses_of(Which::Past(episode.no)))"},
+        {"title":"線をこえた話だけが残る","text":"少しのゆらぎを足し、−0.6 をこえた話だけを候補にする。ここで 0 個なら、何も思い出さない。","file":"will/past.rs","proof":"if score > PAST_BAR"},
+        {"title":"くじで 1 つ選ぶ","text":"点の高い話ほど当たりやすい。毎日の出来事も候補にあれば、昔の話と半々にする。","file":"will/past.rs","proof":"昔の話と毎日の出来事は、半々で選ぶ"},
+        {"title":"つぶやくか、思うだけか","text":"4 割は口に出さない。30 分のあいだ、したいことと気分を少し傾ける。次に浮かぶまで 40 分以上あける。","file":"will/past.rs","proof":"const KEPT_IN: f64 = 0.4"}
+      ]
+    },
+    "diary": {
+      "name": "日記と長期記憶",
+      "short": "文字で残る記憶",
+      "at": [86,31],
+      "shift": -1.5,
+      "color": "mem",
+      "role": "あったことを日記に書き、大事なことを長期記憶のファイルに残す。",
+      "example": "会話のはじめに、今日と昨日の日記と長期記憶が AI に渡る。だから「今日なんかあった？」に答えられる。",
+      "likeness": "長く残る記憶。人と違い、文字のまま残るので、あとで開いて直せる。",
+      "limit": "同じことばが出てこないと、探しても見つからないことがある。",
+      "files": ["memory/mod.rs","memory/files.rs","memory/search.rs"],
+      "steps": [
+        {"title":"書く","text":"部屋であったことは起きるたびに、会話は終わったときに、日記へ書く。","file":"chat/mod.rs","proof":"会話が終わったときに日記に残す"},
+        {"title":"会話のはじめに渡す","text":"今日と昨日の日記と、長期記憶を AI に渡す。","file":"chat/mod.rs","proof":"memory::startup_context(owner)"},
+        {"title":"ことばを 2 文字ずつに切って探す","text":"「プリン」なら「プリ」「リン」。日記も同じように切って、重なりを数える。","file":"memory/search.rs","proof":"日本語は 2 文字ずつ"},
+        {"title":"点の高い 6 個を返す","text":"珍しいことばが合うほど、短い行ほど、点が高い。","file":"memory/search.rs","proof":"pub const MAX_RESULTS: usize = 6"},
+        {"title":"思い出したことを数える","text":"出てきた行に印を付ける。夜の整理が、この印を使う。","file":"memory/recall.rs","proof":"見つかった日記の行を数える"}
+      ]
+    },
+    "mood": {
+      "name": "気分",
+      "short": "よさと元気",
+      "at": [32,38],
+      "color": "feel",
+      "role": "あったことで揺れて、時間がたつと、ふだんに戻る。",
+      "example": "思っていたこととの差で揺れるので、同じいいことにはだんだん慣れる。朝はだるく、夜は元気。",
+      "likeness": "感情にかかわる働き（扁桃体など）。",
+      "limit": "あなたとの会話から出た気持ちは「人柄と仲」が持ち、ここには重ねるだけ。",
+      "files": ["will/mood.rs"],
+      "steps": [
+        {"title":"あったことを受け取る","text":"よさと元気、2 つの数で受け取る。いまの気分がいいと、少しよく感じる。","file":"will/mood.rs","proof":"COLOUR * self.good"},
+        {"title":"思っていたことと比べる","text":"揺れるのは、予想との差の分だけ。同じことが続くと慣れる。2 割は、慣れても残る。","file":"will/mood.rs","proof":"思っていたこととの差"},
+        {"title":"予想を少し直す","text":"1 回ごとに、15% だけ予想を近づける。しばらくなければ忘れて、また新しくなる。","file":"will/mood.rs","proof":"LEARN * (h.good - expected)"},
+        {"title":"ふだんに戻っていく","text":"よさは 2.5 時間、元気は 1 時間で半分。ふだんの元気は時刻で違い、朝は低く夜は高い。","file":"will/mood.rs","proof":"const GOOD_HALF: f64 = 150.0"},
+        {"title":"6 つの名前を付ける","text":"2 つの数の組み合わせで「機嫌がいい」「だるい」などを決める。言い方と、したいことが変わる。","file":"will/mood.rs","proof":"fn tone(self) -> Tone"}
+      ]
+    },
+    "need": {
+      "name": "足りなさ",
+      "short": "眠い・ひま・さみしい",
+      "at": [57,57],
+      "color": "feel",
+      "role": "眠い、おなかがすいた、刺激がほしい。時間がたつと増え、すると減る。",
+      "example": "いちばん大きい足りなさが、ほかを抑えて効く。すごく眠いときは、ほかのことはどうでもよくなる。",
+      "likeness": "空腹や眠気を生む働き（視床下部）。",
+      "files": ["will/core.rs","life/sim.rs"],
+      "steps": [
+        {"title":"6 つは箱庭からもらう","text":"眠さ・空腹・刺激・ガチャ・認められたい・作りたい。暮らしのなかで、時間とともに増える。","file":"life/sim.rs","proof":"n.sleepy += if asleep"},
+        {"title":"4 つは自分で増える","text":"体・だれか・なにか見たいは、もとの大きさが決まっていて、すると減り、時間で戻る。静けさは、かまわれすぎたときと、気分が沈んだときに増える。","file":"will/core.rs","proof":"Need::Body => 0.7"},
+        {"title":"したことの分だけ減らす","text":"のびをすれば「体」が減る。動きがなく、言っただけのことは 35% しか減らない。","file":"will/core.rs","proof":"const ONLY_SAID: f64 = 0.35"},
+        {"title":"大きいものを目立たせて足す","text":"4 乗してから足すので、いちばん大きい足りなさが、ほかを抑える。","file":"will/core.rs","proof":"x.powi(4)"}
+      ]
+    },
+    "habit": {
+      "name": "無意識と癖",
+      "short": "自分では気づかない",
+      "at": [67,39],
+      "color": "self",
+      "role": "ネムが気づいていないところで、したいことを少し傾ける。",
+      "example": "毎晩ショートばかり見ていると、10 日ほどで「夜は、ついショートを見る」癖がつきはじめる。言う理由と本当の原因が、たまにずれる。",
+      "likeness": "くり返しで身につく癖の働き（大脳基底核）。",
+      "limit": "本当の原因は、設定の画面と記録にだけ出る。返事を書く AI には渡さない。",
+      "files": ["will/hidden.rs","will/ways.rs"],
+      "steps": [
+        {"title":"したことを場面と一緒に数える","text":"時間帯（4 時間ごと）と、直前にしたことの 2 つの場面で数える。","file":"will/hidden.rs","proof":"after:{kind}"},
+        {"title":"割合が少しずつ動く","text":"1 回で 1% だけ、したことの割合が増え、ほかが減る。","file":"will/hidden.rs","proof":"LEARN * (f64::from(k == kind) - *x)"},
+        {"title":"12% をこえた分が癖になる","text":"ふつうの多さをこえた分だけ、したさを増やす。最大で 30%。","file":"will/hidden.rs","proof":"PULL * (share - USUAL_SHARE)"},
+        {"title":"しないと薄れる","text":"30 日で半分になる。","file":"will/hidden.rs","proof":"const FADES: f64 = 30.0"},
+        {"title":"理由とずれることがある","text":"癖がなければしたくならなかったときでも、ネムは「なんとなく」などと言う。本当の原因は設定の画面にだけ出る。","file":"will/core.rs","proof":"hidden::SOMEHOW"}
+      ]
+    },
+    "grow": {
+      "name": "夜の整理",
+      "short": "3 時と 4 時すぎ",
+      "at": [75,53],
+      "color": "grow",
+      "role": "夜のあいだに、覚えておくことを選び、好みを少し育てる。",
+      "example": "3 時に、何度も思い出された日記の行だけを長期記憶へ移す。4 時を過ぎると、楽しかったことが少し好きになる。",
+      "likeness": "眠っているあいだの、記憶の整理。",
+      "limit": "返事の多さや、声をかけることでは育てない。せがむようにならないため。撫でられると、5 分以内にしたことが少し好きになる。",
+      "files": ["memory/dreaming.rs","memory/recall.rs","will/grow.rs"],
+      "steps": [
+        {"title":"3 時：日記を読み返す","text":"今日と昨日の日記の行に、印を付ける。","file":"memory/dreaming.rs","proof":"浅い眠り"},
+        {"title":"くり返す話題を見つける","text":"7 日分から、何度も出てくる話題を探し、その行に点を足す。","file":"memory/dreaming.rs","proof":"const REM_LOOKBACK_DAYS: i64 = 7"},
+        {"title":"点数で選んで、長期記憶へ","text":"何回・何日・いくつのことばで思い出されたかで点を付ける。0.8 点以上を、1 晩に 10 行まで。","file":"memory/recall.rs","proof":"min_score: 0.8"},
+        {"title":"4 時すぎ：好みを少し動かす","text":"その日の楽しさと、ふだんの差の分だけ。1 晩に 0.03 まで。","file":"will/grow.rs","proof":"clamp(-NIGHT_MAX, NIGHT_MAX)"},
+        {"title":"続いた好みに気づく","text":"7 晩続くと「好きになってきた」と自分で気づき、理由として言えるようになる。","file":"will/grow.rs","proof":"const LIKED_FOR: u32 = 7"}
+      ]
+    },
+    "hear": {
+      "name": "耳",
+      "short": "声と、話しかけられたか",
+      "at": [37,60],
+      "color": "hear",
+      "role": "声を文字にして、だれの声か、自分に言ったのか、話し終わったかを決める。",
+      "example": "PC から出ている音を消してから聞く。友達と通話しているあいだは、名前を呼ばれないかぎり、ほとんど答えない。",
+      "likeness": "音を聞き分ける働き（聴覚野）と、注意を向ける働き。",
+      "limit": "点数の境は仮の数字。実際の記録を見て、設定から変えられる。",
+      "files": ["hear.rs","hear/gate.rs","hear/pause.rs","hear/who.rs","hear/echo.rs","hear/over.rs"],
+      "steps": [
+        {"title":"声だけを取り出す","text":"PC から出ている音を消し、声のところだけを切り出して、文字にする。","file":"hear/echo.rs","proof":"WebRTC の AEC3"},
+        {"title":"だれの声か見分ける","text":"登録した声と違えば答えない。短い声や重なった声は、決めずに次で考える。","file":"hear/gate.rs","proof":"fn voice(limits: &Limits"},
+        {"title":"自分に言ったのか、点を付ける","text":"名前を呼ばれたら必ず答える。そうでなければ、会話の続き・頼み・質問などを足し算する。","file":"hear/gate.rs","proof":"fn points(text: &str"},
+        {"title":"0.5 点以上なら答える","text":"通話中は、はじめの 0.2 点がなくなり、頼みや質問も弱く数える。","file":"hear/gate.rs","proof":"if around.call { 0.0 } else { 0.2 }"},
+        {"title":"話し終わりを待つ","text":"0.9 秒黙ったら考え始める。終わりかたで、1.2 秒・2 秒・3.5 秒まで待ってから答える。","file":"hear/pause.rs","proof":"pub const PAUSE: f32 = 0.9"}
+      ]
+    },
+    "life": {
+      "name": "箱庭の暮らし",
+      "short": "見ていない間の生活",
+      "at": [77,67],
+      "color": "grow",
+      "role": "あなたが見ていないあいだも、ネムは自分の部屋で暮らしている。",
+      "example": "眠くなれば寝て、おなかがすけば Uber を頼み、ネルカが来れば話す。起きたことは日記になる。",
+      "likeness": "脳というより、体と生活そのもの。",
+      "limit": "天気は箱庭だけのもの。本当の天気とは関係ない。",
+      "files": ["life/sim.rs","life/nelka.rs","life/catalog.rs"],
+      "steps": [
+        {"title":"1 分ずつ時間を進める","text":"アプリを閉じていたあいだも、開いたときに追いつく。","file":"life/sim.rs","proof":"1 分ずつ進める"},
+        {"title":"6 つの欲求が増える","text":"刺激は速く、ガチャはゆっくり。していることに合った欲求は減る。","file":"life/sim.rs","proof":"n.dopamine += 14.0 * h"},
+        {"title":"次にすることを選ぶ","text":"いまの行動が終わったら、7 つの行動に点を付け、いちばん高いものにする。同じことの続きは半分に下げる。","file":"life/sim.rs","proof":"次の行動を選ぶ"},
+        {"title":"起きたことを日記に書く","text":"ガチャの結果やレスバの勝ち負けは、さいころで決まる。","file":"life/sim.rs","proof":"Act::Fight =>"},
+        {"title":"たまに珍しいことが起きる","text":"行動が変わるたびに 4%。1 日に 1 回まで。","file":"life/sim.rs","proof":"self.chance(0.04)"}
+      ]
+    },
+    "hub": {
+      "name": "いまのまとめ",
+      "short": "まだない",
+      "at": [49,34],
+      "missing": true
+    },
+    "guess": {
+      "name": "先を読む",
+      "short": "まだない",
+      "at": [18,53],
+      "shift": 1.6,
+      "missing": true
+    },
+    "see": {
+      "name": "作業のようす",
+      "short": "まだない",
+      "at": [90,43],
+      "missing": true
+    },
+    "you": {
+      "name": "あなた",
+      "short": "声・チャット",
+      "out": true,
+      "role": "話しかける人。声でもチャットでもよい。",
+      "example": "撫でたり、となりで作業したりすることも、ネムの気分やしたいことに届く。"
+    },
+    "ai": {
+      "name": "返事を書く AI",
+      "short": "ここだけ外の頭",
+      "out": true,
+      "role": "集めたメモとあなたのことばを読んで、ネムの口調で返事を書く。",
+      "example": "Claude Code・Codex・Antigravity から選べる。声なら、話し終わる前（0.9 秒黙ったところ）から考え始める。早く始めるのは Claude Code のときだけ。",
+      "likeness": "ことばを作る働き。ただし、ネムの中になく、あなたが契約している AI を借りている。",
+      "files": ["chat/mod.rs","chat/early.rs","chat/nemu-character.md"],
+      "steps": [
+        {"title":"はじめの 1 回だけ渡す","text":"ネムはどんな子か、話し方、長期記憶。新しい会話なら、今日と昨日の日記も。","file":"chat/mod.rs","proof":"会話を始めるときに 1 回読む"},
+        {"title":"部品のメモを順につなぐ","text":"知らせ、部屋、気持ち、会話、曲、性格のつまみ、意思の順。前と同じメモは省く。","file":"chat/mod.rs","proof":"{news}{told}{note}{inner}{unheard}{prompt}"},
+        {"title":"最後に、あなたのことばを置く","text":"AI はこの紙を上から読んで、返事を書く。","file":"chat/mod.rs","proof":"fn compose("},
+        {"title":"話し終わる前に始める","text":"声のときは、黙って 0.9 秒で考え始める。まだ続いたら、その返事は捨てる。","file":"chat/early.rs","proof":"頭脳を止めて捨てる"},
+        {"title":"PASS なら黙る","text":"返事がいらないと AI が思ったら「PASS」と書き、何も出さない。","file":"chat/mod.rs","proof":"room::is_pass"}
+      ]
+    },
+    "voice": {
+      "name": "声と吹き出し",
+      "short": "返事を届ける",
+      "out": true,
+      "role": "返事を、ネムの声と吹き出しにする。",
+      "example": "声も、ふだんはこの PC の中で作る。気分や眠さで、話し方が少し変わる。",
+      "files": ["voice.rs"]
+    },
+    "body": {
+      "name": "体",
+      "short": "動く・つぶやく",
+      "out": true,
+      "role": "決まった意思を、動きとつぶやきで見せる。",
+      "example": "のびをする、歩く、座る、踊る。となりで作業しているあいだは、大きく動かない。",
+      "files": ["app/src/will.ts"]
+    }
+  },
+  "missing": {
+    "hub": {
+      "name": "いまのまとめ",
+      "now": "部品ごとのメモがばらばらに AI へ届く。",
+      "plan": "まわり・自分・相手・会話を 1 か所にまとめ、大事なことだけを渡す。",
+      "does": ["部品から、いまのことを 1 項目ずつ受け取る","いつのことか、確かか推測かを付ける","古くなった項目を消す","食い違う項目は、確かなほうだけ残す","いまの話に効くものを 10 行ほどにして AI へ渡す"]
+    },
+    "guess": {
+      "name": "先を読む",
+      "now": "相手が次に何を言うか、どう思うかの予想は、していない。",
+      "plan": "先に予想しておき、はずれたところに気づいて、そこを大事に扱う。",
+      "does": ["いまの会話から、次に来そうなことばの種類を 2〜3 個考えておく","来たことばと比べる","小さいずれは、そのまま会話を続ける","大きいずれは、聞き返すか、驚く","つらい話や大事な話では、軽く返さない"]
+    },
+    "see": {
+      "name": "PC での作業のようす",
+      "now": "分かるのは、いっしょにいる・となりで作業・いないの 3 つだけ。通話中か、ゲーム中か、文書を書いているかは、会話に届かない。",
+      "plan": "何をしているかを、通話・ゲーム・動画・文書のような大きな種類だけで、会話に使えるようにする。窓の名前や画面の中身は、AI に渡さない。",
+      "does": ["いちばん前のアプリの種類だけを見る","通話中かどうかを見る","続いた長さを数える","会話の状態と、いまのまとめへ渡す"]
+    },
+    "common": {
+      "name": "ふたりの話題の札",
+      "now": "あなたとネムの両方が知っていることを、分けて覚えていない。",
+      "plan": "話題ごとに「もう話した」「まだ話していない」を札にして、説明しすぎや知らないふりを減らす。",
+      "does": ["話したことを、話題ごとに札にする","驚き・気持ち・関係の深さで点を付ける","ふたりとも知っていることと、まだ話していないことを分ける","話題が出たら、点の高い札を 1〜2 枚だけ渡す"]
+    },
+    "mode": {
+      "name": "会話の 4 つの状態",
+      "now": "会話中かどうかは、耳とチャットが、それぞれ別に決めている。",
+      "plan": "会話していない・始まりそう・会話中・終わりかけを、1 つの切りかえで決める。",
+      "does": ["話しかけられた・返事を待っている・黙っている長さを見る","会話中・となりにいる・ひとり・分からない、の 1 つに決める","耳の点数と、話しかけるかどうかに使う"]
+    }
+  },
+  "edges": [
+    ["you","hear","声"],
+    ["hear","talk","聞いたことば"],
+    ["hear","persona","ほめられた・好みなど"],
+    ["talk","will","気持ちが重そうか"],
+    ["persona","mood","会話から出た気分"],
+    ["life","need","眠い・空腹など 6 つ"],
+    ["life","diary","部屋であったこと"],
+    ["diary","old","毎日の出来事"],
+    ["need","will","足りないもの"],
+    ["mood","will","したさと言い方"],
+    ["old","will","浮かんだ記憶"],
+    ["old","mood","思い出で揺れる"],
+    ["habit","will","気づかない傾き"],
+    ["will","habit","くり返すと癖になる"],
+    ["will","body","動きとつぶやき"],
+    ["will","grow","楽しかったこと"],
+    ["grow","will","育った好み"],
+    ["diary","grow","何度も思い出された行"],
+    ["grow","diary","長期記憶に足す行"],
+    ["life","ai","前に話してからの出来事"],
+    ["diary","ai","日記と長期記憶"],
+    ["persona","ai","気持ち・関係・好み"],
+    ["talk","ai","いまの会話"],
+    ["will","ai","自分からしたこと"],
+    ["mood","ai","いまの気分"],
+    ["old","ai","話に出た昔のこと"],
+    ["ai","voice","返事"],
+    ["ai","talk","ネムが言ったこと"],
+    ["ai","diary","会話の記録"]
+  ],
+  "scenes": {
+    "talk": {
+      "name": "話しかけられたとき",
+      "title": "話しかけられてから、返事まで",
+      "steps": [
+        {
+          "title": "声が届く",
+          "text": "この PC の中で文字にする。音は外へ送らない。",
+          "flows": [["you","hear"]]
+        },
+        {
+          "title": "耳が決める",
+          "text": "自分に言ったことか、話し終わったか。違えば、ここで終わり。",
+          "flows": [],
+          "at": "hear"
+        },
+        {
+          "title": "覚える",
+          "text": "何の話か、何を聞かれたかをメモする。ほめられたことなどは、経験になる。",
+          "flows": [["hear","talk"],["hear","persona"]]
+        },
+        {
+          "title": "メモを集める",
+          "text": "それぞれの部品が、いまのことを短い文にして渡す。",
+          "flows": [["talk","ai"],["persona","ai"],["mood","ai"],["old","ai"],["will","ai"],["diary","ai"],["life","ai"]]
+        },
+        {
+          "title": "返事を書いて話す",
+          "text": "外の AI を使うのは、ここだけ。できた文から声にする。",
+          "flows": [["ai","voice"]]
+        },
+        {
+          "title": "言ったことも覚える",
+          "text": "すぐ会話のメモに入り、会話が終わると日記にも残る。",
+          "flows": [["ai","talk"],["ai","diary"]]
+        }
+      ]
+    },
+    "alone": {
+      "name": "ひとりのとき",
+      "title": "ひとりで、何かしたくなるまで",
+      "steps": [
+        {
+          "title": "暮らしている",
+          "text": "箱庭の生活で、眠さや空腹が増えていく。",
+          "flows": [["life","need"]]
+        },
+        {
+          "title": "足りなさが押す",
+          "text": "したら楽になることほど、したくなる。",
+          "flows": [["need","will"]]
+        },
+        {
+          "title": "気分と記憶が傾ける",
+          "text": "機嫌がいいと踊りたくなる。昔の話が浮かぶと、それに引っぱられる。",
+          "flows": [["mood","will"],["old","will"]]
+        },
+        {
+          "title": "気づかないものも傾ける",
+          "text": "癖や、言わない気持ち。ネムは、これを理由に挙げない。",
+          "flows": [["habit","will"]]
+        },
+        {
+          "title": "1 つだけ決まる",
+          "text": "いちばん高まった 1 つが、動きとつぶやきになる。ここまで AI は使わない。",
+          "flows": [["will","body"]]
+        },
+        {
+          "title": "くり返すと癖になる",
+          "text": "同じ場面で同じことをするほど、またしたくなる。",
+          "flows": [["will","habit"]]
+        }
+      ]
+    },
+    "night": {
+      "name": "夜中",
+      "title": "夜のあいだの整理",
+      "steps": [
+        {
+          "title": "1 日が日記になる",
+          "text": "部屋であったことと、あなたと話したこと。",
+          "flows": [["life","diary"]]
+        },
+        {
+          "title": "3 時：選ぶ",
+          "text": "日記のうち、何度も思い出された行に点を付ける。",
+          "flows": [["diary","grow"]]
+        },
+        {
+          "title": "長く残す",
+          "text": "点の高い行だけを長期記憶に足す。1 晩に 10 行まで。",
+          "flows": [["grow","diary"]]
+        },
+        {
+          "title": "4 時すぎ：ふり返る",
+          "text": "その日にしたことが、どれだけ楽しかったかをまとめる。",
+          "flows": [["will","grow"]]
+        },
+        {
+          "title": "少しだけ変わる",
+          "text": "楽しかったことが、少し好きになる。7 晩続くと、自分でも気づく。",
+          "flows": [["grow","will"]]
+        }
+      ]
+    }
+  },
+  "uses": {
+    "persona": ["HALVES","INITIAL"],
+    "past": ["CUE_MAX","GAP","STAYS","PAST_BAR","NOISE","SPREAD","AGAIN","KEPT_IN","JUST_HAD","JUST_HAD_FOR","START","PATCHY","USES_KEEP"],
+    "core": ["PUSH","LEAK","THRESHOLD","STRONG","USUAL","TILT_MAX","NEAR","ONLY_SAID"],
+    "mood": ["STIR","GOOD_HALF","STIR_HALF","LEARN","EXPECT_HALF","ALWAYS","COLOUR"],
+    "hidden": ["LEARN","USUAL_SHARE","PULL","MAX","FADES","NAMED"],
+    "grow": ["LIKED_FOR","HABIT_FOR","FADES"],
+    "recall": ["LIGHT_BOOST_MAX","REM_BOOST_MAX"],
+    "gate": ["SOON","LATER","ASKED"],
+    "pause": ["PAUSE","DONE","WAIT","OPEN"],
+    "talk": ["LINES","LINES_KEEP","STATE_KEEP","REFUSAL_KEEP"],
+    "search": ["K1","B","MAX_RESULTS"]
+  },
+  "formulas": [
+    ["will/grow.rs", "const NIGHT_MAX: f64 = 0.03;"],
+    ["will/grow.rs", "const WELCOMED_IN: i64 = 5;"],
+    ["will/grow.rs", "const HABIT_FOR: u32 = 14;"],
+    ["memory/recall.rs", "limit: 10,"],
+    ["memory/recall.rs", "min_recall_count: 3"],
+    ["app/src-tauri/experience/src/personality.rs", "const HALVES: [f64; 8] = [30., 12., 60., 40., 2., 10., 90., 25.];"],
+    ["app/src-tauri/experience/src/personality.rs", "self.pleasure + 0.18 * d[0] + 0.12 * d[6]"],
+    ["app/src-tauri/experience/src/personality.rs", "(18. * HOUR as f64)"],
+    ["persona/mod.rs", "x if x >= 0.03 => Some(\"なんとなく機嫌がいい\""],
+    ["will/past.rs", "const GAP: i64 = 40;"],
+    ["will/past.rs", "const STAYS: i64 = 30;"],
+    ["will/past.rs", "const PAST_BAR: f64 = -0.6;"],
+    ["will/hidden.rs", "const LEARN: f64 = 0.01;"],
+    ["will/hidden.rs", "const USUAL_SHARE: f64 = 0.12;"],
+    ["will/hidden.rs", "const MAX: f64 = 0.3;"],
+    ["will/mood.rs", "const LEARN: f64 = 0.15;"],
+    ["will/mood.rs", "const ALWAYS: f64 = 0.2;"],
+    ["will/mood.rs", "const STIR_HALF: f64 = 60.0;"],
+    ["talk/mod.rs", "const REFUSAL_KEEP: i64 = 60 * 24;"],
+    ["talk/mod.rs", "const STATE_KEEP: i64 = 7 * 24;"],
+    ["talk/mod.rs", "self.alone_until = Some(now + Duration::hours(3))"],
+    ["talk/mod.rs", "Answered::Partly | Answered::Later => Some(Duration::hours(6))"],
+    ["talk/mod.rs", "Some(Duration::hours(4))"],
+    ["talk/mod.rs", "if q.state != Answered::Yes || state == Answered::Yes"],
+    ["hear/pause.rs", "const DONE: f32 = 1.2;"],
+    ["hear/pause.rs", "pub const WAIT: f32 = 2.0;"],
+    ["hear/pause.rs", "const OPEN: f32 = 3.5;"],
+    ["hear/gate.rs", "if names.is_empty() { 0.0 } else { 0.3 }"],
+    ["hear/gate.rs", "if job && (request || asks) {\n        points += 0.2;"],
+    ["hear/gate.rs", "if answers && around.since.is_some() {\n        points += 0.2;"],
+    ["hear/gate.rs", "!(around.busy && around.call) {\n        points += 0.2;"],
+    ["life/sim.rs", "{ 55.0 } else { 75.0 }"],
+    ["life/sim.rs", "self.needs.hunger > 65.0"],
+    ["life/sim.rs", "if n.gacha > 50.0"],
+    ["will/core.rs", "if kind.act == Act::Call {"],
+    ["hear/words.rs","ASKS: [&str; 15] = [\"教えて\""],
+    ["hear/words.rs","ends_any(sentence, &[\"の\", \"を\""],
+    ["will/core.rs","relief *= 0.6"],
+    ["will/core.rs","relief *= 0.7"],
+    ["will/core.rs","0.08 * kind.effort * (1.0 + lacks[Need::Sleep as usize]) * (1.0 - 0.4 * inner.feeling.stir)"],
+    ["will/core.rs","Need::Company => 0.6"],
+    ["will/core.rs","Need::Curiosity => 0.65"],
+    ["will/mood.rs","g if g >= 0.25 => if stirred"],
+    ["will/mood.rs","self.stir <= -0.3 => Tone::Dull"],
+    ["will/past.rs","self.past_base(e, now) + pull - just_had("],
+    ["hear/gate.rs","around.asked && since <= ASKED => 0.5"],
+    ["hear/gate.rs","since <= SOON => 0.35"],
+    ["hear/gate.rs","since <= LATER => if around.call { 0.15 } else { 0.25 }"],
+    ["hear/gate.rs","(true, _) => if around.call { 0.2 } else { 0.3 }"],
+    ["hear/gate.rs","points -= 0.5"],
+    ["hear/gate.rs","points -= 0.3"],
+    ["will/core.rs","if new.bad { -0.4 } else { 0.4 }"],
+    ["will/core.rs","0.25 * much, 0.15 * much"],
+    ["life/sim.rs","n.dopamine * 1.3"],
+    ["life/sim.rs","n.dev * 1.1 * late_night_dev"],
+    ["life/sim.rs","n.dopamine * 0.8"],
+    ["life/sim.rs","self.unit() * 15.0"],
+    ["life/sim.rs","3..=9 => 1.6"],
+    ["memory/recall.rs","0.24 * frequency"],
+    ["memory/recall.rs","+ 0.30 * avg"],
+    ["memory/recall.rs","0.10 * consolidation"],
+    ["memory/recall.rs","min_unique_queries: 3"],
+    ["memory/recall.rs","half_life_days: 14.0"],
+    ["memory/search.rs","(1.0 + (n - d + 0.5) / (d + 0.5)).ln()"],
+    ["app/src-tauri/experience/src/personality.rs","0.65 * g + 0.20 * p"],
+    ["app/src-tauri/experience/src/personality.rs","if k > 0. { k * (1. - x) } else { k * x }"],
+    ["talk/mod.rs","Some(Duration::days(3))"]
+  ]
+}

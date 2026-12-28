@@ -4,12 +4,16 @@ import { fileURLToPath } from "node:url";
 import { keep, serveLocal } from "../dev/lib/local-server.mjs";
 import { collect } from "./collect.mjs";
 
-const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+const CSP = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+/** 画面のファイル。ほかのファイルは返さない */
+export const PAGE = { "/": ["index.html", "text/html"], "/brain.js": ["brain.js", "text/javascript"], "/brain.css": ["brain.css", "text/css"] };
 
 export function handler(read) {
   const data = keep(read);
   return async (url) => {
-    if (url.pathname === "/") return { type: "text/html", body: readFileSync(fileURLToPath(new URL("index.html", import.meta.url))) };
+    const page = Object.hasOwn(PAGE, url.pathname) && PAGE[url.pathname];
+    if (page) return { type: page[1], body: readFileSync(fileURLToPath(new URL(page[0], import.meta.url))) };
     if (url.pathname === "/data.json") return { type: "application/json", body: await data() };
     return null;
   };
