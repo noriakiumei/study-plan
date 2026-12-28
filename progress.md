@@ -15,7 +15,7 @@
 | 2026-12-27 | 研究 | MediaPipe を実際に試す | 結果は、上と同じ PR 6 のメモにある | 2026-12-30 | 伝達済み |
 | 2026-12-27 | NEMU. | 声の照合の第 1 段：登録した声との近さを記録する | [NEMU-Lab の #285](https://github.com/noriakiumei/NEMU-Lab/issues/285)（開いている） | 2026-12-30 | 伝達済み |
 | 2026-12-28 | NEMU. | 「ネムの脳」の足りない部分：返事の遅さと食い違いを「測る」ものを作り、「いまのまとめ」は設計を Issue に書くところまで | 「測る」は [NEMU-Lab の PR 299](https://github.com/noriakiumei/NEMU-Lab/pull/299)（マージ済み。実機の数字はまだない）、「いまのまとめ」の設計は [#300](https://github.com/noriakiumei/NEMU-Lab/issues/300)（開いている）。本人が実機で測るのを待つ | 2026-12-30 | 伝達済み |
-| 2026-12-28 | NEMU. | 声の調子の第 1 段：声の大きさ・高さ・抑揚・速さと、本人のふだんとの差を記録する（[調査と案](https://claude.ai/artifact/JDUG4u2sbge3T4KQcXSUbt)） | まだない | 2026-12-30 | 伝達済み |
+| 2026-12-28 | NEMU. | 声の調子の第 1 段：声の大きさ・高さ・抑揚・速さと、本人のふだんとの差を記録する（[調査と案](https://claude.ai/artifact/JDUG4u2sbge3T4KQcXSUbt)） | [NEMU-Lab の PR 302](https://github.com/noriakiumei/NEMU-Lab/pull/302)（2026-12-28 マージ済み、Issue 301）。コードと CI で、記録と印は依頼どおりと確かめた。Windows の実機・本人の声・返事までの時間の前後は未確認なので、まだ閉じない | 2026-12-30 | 伝達済み |
 
 `proposals.md` の案E〜J は、For Pixiv にまだ伝えていない。伝えるのは後回しにする（2026-12-28 本人）。送るまで、ここには入れない。
 
