@@ -151,7 +151,7 @@
     "grow": {
       "name": "夜の整理",
       "short": "3 時と 4 時すぎ",
-      "at": [81,50],
+      "at": [75,53],
       "color": "grow",
       "role": "夜のあいだに、覚えておくことを選び、好みを少し育てる。",
       "example": "3 時に、何度も思い出された日記の行だけを長期記憶へ移す。4 時を過ぎると、楽しかったことが少し好きになる。",
@@ -218,8 +218,7 @@
     "see": {
       "name": "作業のようす",
       "short": "まだない",
-      "at": [91,45],
-      "shift": -2.4,
+      "at": [90,43],
       "missing": true
     },
     "you": {
@@ -444,6 +443,8 @@
     "search": ["K1","B","MAX_RESULTS"]
   },
   "formulas": [
+    ["hear/words.rs","ASKS: [&str; 15] = [\"教えて\""],
+    ["hear/words.rs","ends_any(sentence, &[\"の\", \"を\""],
     ["will/core.rs","relief *= 0.6"],
     ["will/core.rs","relief *= 0.7"],
     ["will/core.rs","0.08 * kind.effort * (1.0 + lacks[Need::Sleep as usize]) * (1.0 - 0.4 * inner.feeling.stir)"],

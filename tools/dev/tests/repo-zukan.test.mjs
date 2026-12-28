@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
 import { areaOf, behindOf, build, checkEdges, gapsOf, insideRepo, kindOf, leavesOf, openRepo, parseLog, systemGaps } from "../../repo-zukan/collect.mjs";
+import { brainOf, literal, numbers, tiesOf, written } from "../../repo-zukan/brain.mjs";
 import { describe, short, usesOf } from "../../repo-zukan/roles.mjs";
 import { sorter, systemOf } from "../../repo-zukan/systems.mjs";
 import { handler } from "../../repo-zukan/serve.mjs";
@@ -97,7 +98,9 @@ test("この PC に出すページは、図とデータだけを返す", async (
   const get = handler(() => "{}"), at = (p) => get(new URL(p, "http://localhost"));
   assert.match((await at("/")).body.toString(), /リポジトリ図鑑/);
   assert.equal((await at("/data.json")).body, "{}");
-  assert.equal(await at("/collect.mjs"), null);
+  assert.match((await at("/brain.js")).body.toString(), /makeBrain/);
+  assert.equal((await at("/brain.css")).type, "text/css");
+  for (const p of ["/collect.mjs", "/brain.json", "/brain.mjs", "/constructor", "/%2e%2e/README.md"]) assert.equal(await at(p), null, p);
 });
 
 test("ファイルの役割は、はじめの説明から取る。なければ空のまま", () => {
@@ -149,4 +152,33 @@ test("systems.json：部品の置き場所と、線の種類・両はし・根�
     assert.deepEqual([...grid].sort(), [...known].sort(), `${key}：置き場所と部品が合わない`);
     for (const e of s.edges) { assert.ok(relations.kinds[e.kind], `${key}：${e.kind}`); for (const k of [e.from, e.to]) assert.ok(known.includes(k), `${key}：${k} がない`); assert.ok(e.proof.length === 2 && e.proof[1], `${key}：${e.label} の根拠がない`); }
   }
+});
+
+test("ネムの脳：Rust の値と数を読む。試験の中の数は使わない", () => {
+  assert.deepEqual(literal('&[Did("a, (b)"), Rain, Hours(1, 2.)] // 注'), [["Did", "a, (b)"], ["Rain"], ["Hours", 1, 2]]);
+  assert.deepEqual(numbers('pub const A: f64 = 2.5;\nconst B: i64 = 60 * 24;\nconst H: [f64; 2] = [1.0, 0.5];\n#[cfg(test)]\nmod t {\n    const A: f64 = 9.0;\n}\n'), { H: [1, 0.5], A: 2.5, B: 1440 });
+  assert.deepEqual(tiesOf('            "pair" => { self.change(0, 0.02); self.change(6, -0.1); }\n'), { pair: [[0, 0.02], [6, -0.1]] });
+});
+
+test("ネムの脳：根拠・ファイル・数・式が消えたら知らせる", () => {
+  const step = (file, proof) => ({ title: proof, text: "", file, proof });
+  const brain = { parts: { a: { name: "部品", files: ["x.rs", "gone.rs"], steps: [step("x.rs", "ある"), step("x.rs", "ない")] } }, edges: [], missing: {}, scenes: {}, uses: { gate: ["SOON", "LATER"] }, formulas: [["x.rs", "ある"], ["x.rs", "消えた式"]] };
+  const code = { "app/src-tauri/src/x.rs": "ここにある", "app/src-tauri/src/hear/gate.rs": "const SOON: f64 = 10.0;" }, { data, gaps } = brainOf((p) => code[p] ?? null, brain), said = gaps.map((g) => g.what).join("\n");
+  assert.deepEqual(data.parts.a.steps.map((s) => s.ok), [true, false]);
+  for (const w of ["gone.rs", "「ない」の根拠", "消えた式", "LATER", "episodes"]) assert.ok(said.includes(w), w);
+  for (const w of ["「ある」", "SOON"]) assert.ok(!said.includes(w), w);
+  assert.equal(data.nums.gate.SOON, 10); assert.equal(data.broken, true);
+});
+
+test("ネムの脳：昔の話の中身（tell）は持ち出さない", () => {
+  const code = { "app/src-tauri/src/will/episodes.rs": '    Episode {\n        no: 1,\n        kept: Kept::Clear,\n        about: "呼び名",\n        cues: &[&[Rain]],\n        tilt: &[("a", 0.1)],\n        lines: &["つぶやき"],\n        tell: "ひみつの中身",\n    },\n' };
+  const { data } = brainOf((p) => code[p] ?? null);
+  assert.equal(data.episodes[0].about, "呼び名"); assert.ok(!JSON.stringify(data).includes("ひみつの中身"));
+});
+
+test("brain.json：部品・つながり・場面・まだない部分がそろっている", () => {
+  const { parts, edges, scenes, missing } = written(), pairs = new Set(edges.map(([a, b]) => `${a}>${b}`));
+  for (const [k, p] of Object.entries(parts)) { assert.ok(p.out || p.at, `${k} の場所`); if (p.missing) assert.ok(missing[k]?.does.length, k); else assert.ok(p.role, k); for (const s of p.steps ?? []) assert.ok(s.file && s.proof, `${k}：${s.title} の根拠`); }
+  for (const [a, b] of edges) assert.ok(parts[a] && parts[b], `${a} → ${b}`);
+  for (const s of Object.values(scenes)) for (const t of s.steps) { assert.ok(t.flows.length || parts[t.at], t.title); for (const [a, b] of t.flows) assert.ok(pairs.has(`${a}>${b}`), `場面「${t.title}」の ${a} → ${b} が、つながりにない`); }
 });

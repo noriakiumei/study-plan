@@ -493,7 +493,7 @@ function key() {
 /** ネムの脳は、しくみの図でなく脳の絵で見せる */
 const BRAIN = "brain", inBrain = () => st.scope === BRAIN;
 /** 脳の絵を持つリポジトリの「中を見る」のとなりに置く */
-const brainDoor = (key) => data.brain?.repo === key && el("button", { class: "go", type: "button", onclick: () => go(BRAIN) }, "ネムの脳の中を見る");
+const brainDoor = (key) => data.brain?.repo === key && el("button", { class: "go", type: "button", onclick: () => { brain.open(); go(BRAIN); } }, "ネムの脳の中を見る");
 
 /* ---------- 右の説明 ---------- */
 function choose(n) {
@@ -556,6 +556,8 @@ const slug = () => (inBrain() ? `${BRAIN}${brain.part ? `-${brain.part}` : ""}` 
 const mind = () => { document.title = `ネムの脳図鑑${brain.name ? `：${brain.name}` : ""}`; if (location.hash.slice(1) !== slug()) history.pushState(null, "", `#${slug()}`); };
 function refresh(move = true) {
   press("views", VIEWS, "view"); press("scopes", { all: "全体", ...Object.fromEntries(data.repos.map((r) => [r.key, r.key])), ...(data.brain ? { [BRAIN]: "ネムの脳" } : {}) }, "scope", repoKey(), (k) => { if (k === BRAIN) brain.open(); go(k); }); press("colors", COLORS, "color"); press("sizes", { ...SIZES, ...(inArea() ? { files: "行の数" } : {}) }, "size");
+  // せまい画面で横に流れる列は、選んだものが見える所まで動かす
+  const list = $("scopes"), on = list.querySelector("[aria-pressed=true]"); if (on) list.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - list.getBoundingClientRect().left - list.clientWidth / 2;
   for (const id of ["views", "colors", "sizes"]) $(id).parentElement.hidden = inBrain();
   $("brain").hidden = !inBrain(); $("flat").hidden = inBrain();
   if (inBrain()) { $("inside").hidden = true; $("name").textContent = "ネムの脳図鑑"; if (!$("brain").firstChild) brain.open(); brain.resize(); return mind(); }

@@ -81,7 +81,7 @@ function top() {
 }
 
 /* ---------- 部品の中 ---------- */
-const chip = (k, t) => (deep(k) ? `<button type="button" data-dive="${k}" style="--c:${color(k)}"><b>${P[k].name}</b>${t}</button>` : `<button type="button" class="out" data-out="${k}"><b>${P[k].name}</b>${t}</button>`);
+const chip = (k, t) => (deep(k) ? `<button type="button" data-dive="${k}" ${P[k].color ? `style="--c:${color(k)}"` : 'class="out"'}><b>${P[k].name}</b>${t}</button>` : `<button type="button" class="out" data-out="${k}"><b>${P[k].name}</b>${t}</button>`);
 function inside() {
   const x = st.inside, p = P[x], m = D.missing[x], c = p?.missing || !p ? "var(--sub)" : p.color ? color(x) : "var(--self)", io = (i) => D.edges.filter((e) => e[i] === x).map((e) => chip(e[1 - i], e[2])).join("");
   const tabs = Object.keys(P).filter(deep).map((k) => `<button type="button" data-dive="${k}" class="${P[k].missing ? "void" : ""}" style="--c:${color(k)}" aria-pressed="${k === x}">${P[k].name}</button>`).join("");
@@ -284,7 +284,7 @@ W.hear = { title: "話しかけられたと思うかの点数", lead: "いまの
     $("et").textContent = pass ? "答える" : "答えない"; $("ew").textContent = s.voice === "other" ? "登録した声と違うので、ことばは見ない" : s.called ? "名前を呼ばれたので、ほかの点は見ない" : pass ? "自分に話しかけられたと思った" : "自分あてではなさそう";
     $("er").innerHTML = s.voice === "other" ? "" : row("<b>合計</b>", "", [[0, Math.max(sum, 0) / 1.2, pass ? "" : "un"]], 0.5 / 1.2, sum.toFixed(2)) + (s.called ? "" : rows.map(([n, x]) => row(n, "", [[0, Math.abs(x) / 1.2, x < 0 ? "un" : ""]], null, `${x < 0 ? "−" : "＋"}${Math.abs(x)}`)).join(""));
   });
-  const sec = (x) => `${x.toFixed(1)} 秒`, T = N.pause; more.innerHTML = `<div class="try"><h2>話し終わったかは、ことばの終わり方で決める</h2><p>声が止まってから、ネムが待つ長さ。言い終えた形なら短く、まだ続きそうなら長く待つ。</p><div class="box">${bars([["返事を考え始める", T.PAUSE, sec(T.PAUSE), "grow"], ["言い終えた形「〜して」", T.DONE, sec(T.DONE), "hear"], ["どちらとも言えない", T.WAIT, sec(T.WAIT), "hear"], ["まだ続きそう「〜だけど」", T.OPEN, sec(T.OPEN), "hear"]], (v) => (100 * v) / T.OPEN)}</div></div>`;
+  const sec = (x) => `${x.toFixed(1)} 秒`, T = N.pause; more.innerHTML = `<div class="try"><h2>話し終わったかは、ことばの終わり方で決める</h2><p>声が止まってから、ネムが待つ長さ。言い終えた形なら短く、まだ続きそうなら長く待つ。</p><div class="box">${bars([["返事を考え始める", T.PAUSE, sec(T.PAUSE), "grow"], ["言い終えた形「教えて」", T.DONE, sec(T.DONE), "hear"], ["どちらとも言えない", T.WAIT, sec(T.WAIT), "hear"], ["まだ続きそう「明日の」", T.OPEN, sec(T.OPEN), "hear"]], (v) => (100 * v) / T.OPEN)}</div></div>`;
 } };
 
 /* 会話のメモ（talk/mod.rs の Question） */
