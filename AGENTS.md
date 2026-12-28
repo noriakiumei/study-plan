@@ -32,6 +32,7 @@
 ## 計画の進め方
 
 - 計画を見直すときは `plan-review` の Skill を使う。日付、締切、試験科目、点数、制度は `fact-checker` に確かめさせる。
+- 方針や、計画を大きく変える大事な案は、[`plan-critic`](.claude/skills/plan-critic/SKILL.md)（書いたのとは別のAIの指摘）を通してから見せる。`WORKFLOW.md` の「係は…だけに使う」の例外。
 - 計画の各項目に、どのプロジェクトで行うかを書く。本人が採用した案だけを、計画と各プロジェクトに反映する。
 - ほかのプロジェクトやスレッドに指示を出すときは `plan-brief` の Skill（`.claude/skills/plan-brief/SKILL.md`）を使い、`progress.md` の「送った指示」に書く。
 - NEMU. プロジェクトはアプリの改善だけを扱う。勉強や面接の準備を割り振らない。NEMU. で使っている技術を、本人が習得済みの技術と見なさない。
