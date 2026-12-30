@@ -10,6 +10,7 @@ import test from "node:test";
 import { areaOf, behindOf, build, checkEdges, gapsOf, insideRepo, kindOf, leavesOf, openRepo, parseLog, systemGaps } from "../../repo-zukan/collect.mjs";
 import { brainOf, literal, numbers, tiesOf, written } from "../../repo-zukan/brain.mjs";
 import { describe, short, usesOf } from "../../repo-zukan/roles.mjs";
+import { leaks, publicOf } from "../../repo-zukan/public.mjs";
 import { sorter, systemOf } from "../../repo-zukan/systems.mjs";
 import { handler } from "../../repo-zukan/serve.mjs";
 
@@ -206,4 +207,26 @@ test("ネムの脳：画面の計算が、Rust の答えと同じ", () => {
 test("brain.js が使う数は、消えたら知らせる一覧（uses）に入っている", () => {
   const { uses } = written();
   for (const [, k, n] of brainJs.matchAll(/\bN\.(\w+)\.([A-Z]\w*)/g)) assert.ok(uses[k]?.includes(n), `${k} の ${n} を brain.json の uses に足す`);
+});
+
+test("公開用の図鑑は、非公開のリポジトリの名前だけを残す", () => {
+  const repo = (key, visibility, word) => ({
+    key, repo: `o/${key}`, visibility, parent: key === "home", about: `${word}の説明`, head: "abc", url: `https://github.com/o/${key}`, files: 1, uses: { [`${word}.md`]: [] }, days: [0, 3], firstDay: "2026-12-01", known: true, shared: 0, behind: 0, addedLater: "あとから",
+    areas: [{ key: "a", name: `${word}の領域`, files: 1, addedLater: "あとから", leaves: [{ path: "", names: [`${word}.md`] }], system: { about: "", nodes: {}, grid: [], parts: [{ name: `${word}の部品`, addedLater: "あとから", items: [{ path: `${word}.md` }] }], edges: [] } }],
+    commits: [{ at: "", title: `${word}のコミット` }], issues: [{ n: 1, title: `${word}の Issue`, url: "" }], pulls: [], merged: [{ n: 2, title: `${word}の PR`, url: "" }],
+  });
+  const edge = (from, to, label = "ひみつの用事") => ({ from, to, kind: "work", label, proof: ["home", "ひみつ.md", "ひみつ"], ok: true });
+  const data = {
+    builtAt: "2026-12-29T00:00:00Z", kinds: { work: { name: "中身", note: "受け渡し" } }, gaps: [{ what: "ひみつがない", where: "home" }], brain: { repo: "app", about: "脳", design: "https://example.com/ひみつ", addedLater: "あとから" },
+    repos: [repo("home", "private", "ひみつ"), repo("app", "public", "みせる"), repo("other", "private", "ひみつ")],
+    relations: { all: { nodes: { cal: { name: "ひみつの予定" } }, wide: { home: [0, 0], app: [1, 1], cal: [0, 1] }, narrow: {}, edges: [edge("home", "app"), edge("home", "other"), edge("cal", "home")] }, home: { nodes: {}, grid: [], edges: [edge("a", "a")] }, app: { nodes: {}, grid: [], edges: [edge("a", "a", "みせる用事")] } },
+  };
+  const out = publicOf(data), text = JSON.stringify(out);
+  assert.ok(!/ひみつ|あとから/.test(text), text);
+  assert.deepEqual(leaks(data, out), []);
+  assert.deepEqual(out.repos.map((r) => [r.key, r.files, r.issues.length]), [["home", 0, 0], ["app", 1, 1], ["other", 0, 0]]);
+  assert.deepEqual(out.relations.all.edges.map((e) => [e.from, e.to, e.label]), [["home", "app", "中身"]]);
+  assert.deepEqual(Object.keys(out.relations), ["all", "app"]);
+  // 作り方を間違えて残ったときに、書く前に気づける
+  for (const left of ["ひみつ.md", "ひみつの Issue", "ひみつの領域", "ひみつの部品", "ひみつの用事"]) assert.deepEqual(leaks(data, { ...out, left }), [left]);
 });

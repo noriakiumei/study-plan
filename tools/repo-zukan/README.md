@@ -20,7 +20,9 @@
 - **この PC で、今の状態を見る**：`node tools/dev/dev.mjs zukan`。ページを読み直すと、GitHub から読み直す。
 - **claude.ai の非公開のページ**：どこからでも開けるが、読んだ時点の写し。`node tools/repo-zukan/build.mjs <出力先の data.json>` で作り、`index.html`・`brain.js`・`brain.css` と一緒に、非公開のページに入れる。
 
-`data.json` には、非公開のリポジトリのファイル名・Issue・PR の題名が入る。コミットしない。だれでも見られる場所に置かない。
+- **GitHub Pages の、だれでも見られるページ**：`node tools/repo-zukan/public.mjs <出力先のフォルダ>` で作り、NEMU-Lab の `gh-pages` ブランチに置く。中身が見えるのは、公開のリポジトリだけ。非公開のリポジトリは名前と、公開のリポジトリとの線だけを残す（2026-12-29、本人の指定）。NEMU-Lab を非公開に戻すと、このページも開けなくなる（無料の GitHub では、非公開のリポジトリで Pages を使えない）。
+
+`data.json` には、非公開のリポジトリのファイル名・Issue・PR の題名が入る。コミットしない。だれでも見られる場所には、`public.mjs` が作ったものだけを置く。
 
 ## 中身の出どころ
 
