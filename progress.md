@@ -1,6 +1,6 @@
 # プロジェクトごとの進み具合
 
-更新：2026-12-23（院試だけ 2026-12-25、送った指示は 2026-12-28）
+更新：2026-12-23（院試だけ 2026-12-25、送った指示は 2026-12-31）
 
 ## 送った指示
 
@@ -24,6 +24,7 @@
 | 2026-12-28 | NEMU. | まわりの音に札と確かさを付ける（PC の中だけ。ことばは扱わず、外へ新しく渡さない）：PC の音→マイクの声→1 か所にまとめて設定で見られるようにする。反応の選び方と、頭脳に渡すものは「ネムの脳」の続きの依頼で行う（`proposals.md` の案M） | NEMU-Lab の [PR 326](https://github.com/noriakiumei/NEMU-Lab/pull/326)（PC の音）・[PR 331](https://github.com/noriakiumei/NEMU-Lab/pull/331)（マイクの声と、設定の「まわりの音」）、[Issue 313](https://github.com/noriakiumei/NEMU-Lab/issues/313)（開いたまま）、[結果の表](https://claude.ai/artifact/38Q2LxvTgWXaiaiGm5cFWo)。2026-12-29 までにマージ済み、CI 成功。追記の 3 点（大きさ・急な変化、笑い・歌の見立て、共通の欄）も、コードにある。公開の録音の模擬で、PC の音の「はっきり」は 91.6〜100% 合った。「たぶん話し声」は外れるほうが多いので、反応に使わない。CPU と返事の速さの前後、通話中・ヘッドホン・待ち受けオフの実機は未確認 | 2026-12-30 | マージ済み・実機まち |
 | 2026-12-28 | NEMU. | ネムが、起きたことに自分で気づき、反応を選び、結果から少しずつ変わるようにする（PC の中だけ。5 段。頭脳へ渡すものは増やさない。[案](https://claude.ai/artifact/D1gXUt32XpubNcdrsV1kf2)） | 5 段とも main に入った：PR [319](https://github.com/noriakiumei/NEMU-Lab/pull/319)・[327](https://github.com/noriakiumei/NEMU-Lab/pull/327)・[330](https://github.com/noriakiumei/NEMU-Lab/pull/330)・[333](https://github.com/noriakiumei/NEMU-Lab/pull/333)・[335](https://github.com/noriakiumei/NEMU-Lab/pull/335)・[336](https://github.com/noriakiumei/NEMU-Lab/pull/336)（[Issue 314](https://github.com/noriakiumei/NEMU-Lab/issues/314)）。2026-12-31 に、記録・決定 098・コードを読んで照らした（試験は動かし直していない。Issue の本文とコメントは読めていない）。完了条件の 1〜5 は、模擬の試験で満たしたと記録されている。足りないのは、返事の速さと CPU の前後の数、本人の PC での確認。実際のアプリでつないであるのは、音では曲・通話・PC の「はっきり」な話し声だけで、物音とマイクの声には反応しない。流す割合は、曲と通話だけの模擬で元気な日 42%（条件の 5〜8 割より少ない）。「分からない」の札は反応のきっかけにせず、鳴っている音としては数えている | 2027-01-05 | マージ済み・実機まち |
 | 2026-12-28 | NEMU. | ネムが見聞きしたことを、本人がオンにした分だけ、AI に中身まで見せられるようにする（上の行の続き。6 段。中身は道具を持たず保存しない「見る係」にだけ渡す。はじめは全部オフ。予定は外した） | 6 段とも main に入った：PR [321](https://github.com/noriakiumei/NEMU-Lab/pull/321)・[325](https://github.com/noriakiumei/NEMU-Lab/pull/325)・[329](https://github.com/noriakiumei/NEMU-Lab/pull/329)・[332](https://github.com/noriakiumei/NEMU-Lab/pull/332)・[334](https://github.com/noriakiumei/NEMU-Lab/pull/334)・[337](https://github.com/noriakiumei/NEMU-Lab/pull/337)（[Issue 316](https://github.com/noriakiumei/NEMU-Lab/issues/316)）。2026-12-31 に、記録・決定 095・コードを読んで照らした（試験は動かし直していない。Issue の本文とコメントは読めていない）。はじめは全部オフで、試験がある。見る係は、本人の PC の実際の AI で 10 回試し、命令に従った返事はなかった（記録による）。足りないのは、目印のことばを全部の保存先で探す通しの確認（見つけたのは見る係の範囲の確認だけ）、返事の速さの前後、実機。シークレットウィンドウの曲名は、アプリ側では除いていない（コードで確認。Chrome は曲名を出さないという報道があり、本人の PC では未確認） | 2027-01-05 | マージ済み・実機まち |
+| 2026-12-31 | NEMU. | 小さいAI（Qwen3.5-4B）がネムの声の会話に使えるかを、本人のふだんのPCで測る（アプリは変えない。重い作業は TUF） | まだない（届いたことは確認） | 2027-01-02 | 伝達済み |
 
 `proposals.md` の案E〜J は、For Pixiv にまだ伝えていない。伝えるのは後回しにする（2026-12-28 本人）。送るまで、ここには入れない。
 
